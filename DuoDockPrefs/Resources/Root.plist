@@ -13,7 +13,7 @@
 			<key>label</key>
 			<string>TRẠNG THÁI TWEAK</string>
 			<key>footerText</key>
-			<string>Phiên bản v2.0.0 tối ưu cho iPadOS 18.6.2 &amp; iPad Gen 9 (xoay Dọc &amp; Ngang mượt mà), lấy cảm hứng từ tweak Solo.</string>
+			<string>Phiên bản v2.0.1 tối ưu cho iPadOS 18.6.2 &amp; iPad Gen 9 (xoay Dọc &amp; Ngang mượt mà), lấy cảm hứng từ tweak Solo.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -517,19 +517,19 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>CHIỀU CAO CAROUSEL DỌC (PORTRAIT: 72 - 136 PT)</string>
+			<string>CHIỀU CAO CAROUSEL DỌC (PORTRAIT: 56 - 136 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>104.0</real>
+			<real>78.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
 			<string>carouselHeightPortrait</string>
 			<key>min</key>
-			<real>72.0</real>
+			<real>56.0</real>
 			<key>max</key>
 			<real>136.0</real>
 			<key>showValue</key>
@@ -541,19 +541,19 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>CHIỀU CAO CAROUSEL NGANG (LANDSCAPE: 64 - 110 PT)</string>
+			<string>CHIỀU CAO CAROUSEL NGANG (LANDSCAPE: 56 - 110 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>82.0</real>
+			<real>66.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
 			<string>carouselHeightLandscape</string>
 			<key>min</key>
-			<real>64.0</real>
+			<real>56.0</real>
 			<key>max</key>
 			<real>110.0</real>
 			<key>showValue</key>
@@ -833,7 +833,7 @@
 			<key>footerAlignment</key>
 			<integer>1</integer>
 			<key>footerText</key>
-			<string>DuoDock v2.0.0 (Rootless iPadOS 18.6.2 &amp; iOS 15 - 18)
+			<string>DuoDock v2.0.1 (Rootless iPadOS 18.6.2 &amp; iOS 15 - 18)
 Tối ưu iPad Gen 9 (Xoay Dọc 810×1080 &amp; Ngang 1080×810)
 Lấy cảm hứng từ tweak Solo • Liquid Glass &amp; Carousel Hub</string>
 		</dict>

@@ -60,35 +60,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         with:
-          tag_name: v2.0.0
-          name: "DuoDock v2.0.0 - iPadOS 18.6.2 & Solo Edition"
+          tag_name: v2.0.1
+          name: "DuoDock v2.0.1 - Bugfix iPadOS 18.6.2 (Rotation, In-App Hide & Icons)"
           draft: false
           prerelease: false
           body: |
-            ## 🚀 DuoDock v2.0.0 - iPadOS 18.6.2 & Solo Edition
+            ## 🔧 DuoDock v2.0.1 - Sửa lỗi toàn diện cho iPadOS 18.6.2 (iPad Gen 9)
 
-            Phiên bản nâng cấp toàn diện cho **iPadOS 18.6.2 (tối ưu cho iPad Gen 9 10.2")**, hỗ trợ mượt mà cả khi **xoay Dọc & xoay Ngang**, thiết kế **Liquid Glass** & **Carousel Hub** lấy cảm hứng từ tweak **Solo**!
+            Bản vá quan trọng khắc phục các lỗi hiển thị trên iPadOS 18.6.2 khi xoay màn hình và chuyển ứng dụng:
 
-            ---
-
-            ### ✨ Tính năng mới trong v2.0.0
-
-            - 📱 **Hỗ trợ Native Floating Dock trên iPadOS 18.6.2 (`SBFloatingDockView` / `SBFloatingDockViewController`)**:
-              - Chuyển đổi trực tiếp thanh Dock nổi của iPad thành thanh **Dock dọc dạng viên thuốc** ở mép Trái/Phải.
-              - Tùy chọn hiển thị **Ứng dụng gần đây (Recent Apps)** + vạch phân cách gọn gàng hoặc ẩn để tối giản kiểu Solo.
-              - Hỗ trợ vuốt từ cạnh đáy để gọi Dock dọc ngay trong ứng dụng.
-
-            - 🔄 **Tối ưu Xoay Dọc & Xoay Ngang (iPad Gen 9 — 810×1080 & 1080×810 pt)**:
-              - Tùy chỉnh độc lập chiều cao Dock và lề tránh icon cho chế độ **Dọc (Portrait)** và **Ngang (Landscape)**.
-              - Tự động cân chỉnh lại toàn bộ Dock, Nút Spotlight và Carousel mượt mà theo animation xoay màn hình.
-
-            - 🪟 **Phong cách Solo & Liquid Glass + Carousel Hub**:
-              - Thêm hiệu ứng **Liquid Glass** (kính lỏng trong suốt kèm viền sáng phản quang).
-              - **Solo Carousel Hub**: Thanh kính nổi vuốt 3 trang trên đỉnh Màn hình chính gồm **Đồng hồ & Pin**, **Trình phát nhạc (MediaRemote)** và **Phím tắt nhanh** (Tìm kiếm, Đảo cạnh Dock, Đa nhiệm, Khóa máy).
-
-            - 🔍 **Nút Spotlight thông minh**:
-              - Cập nhật tương thích kích hoạt Spotlight trên iOS/iPadOS 15 - 18.6.2, tự nhảy lên trên khi xoay ngang hoặc Dock sát đáy.
-
-            - ⚙️ **Kiến trúc Universal (`arm64` + `arm64e`)**:
-              - Tương thích từ chip A10 (`arm64`) đến A13 Bionic trên **iPad Gen 9** (`arm64e`) và các máy Jailbreak Rootless.
+            - **Khóa bố cục icon dọc (`SBIconListView layoutSubviews` & `layoutIconsNow`)**: Sửa triệt để lỗi icon Dock bị biến mất, trống rỗng hoặc nhảy ngang ra ngoài khung khi đóng app hoặc bấm **Đảo cạnh**.
+            - **Khóa Dock dọc khi xoay ngang (`SBFloatingDockView setFrame:` & `SBFloatingDockPlatterView`)**: Ngăn iPadOS đưa thanh Dock về nằm ngang dưới đáy màn hình khi xoay ngang iPad Gen 9; giữ nút tìm kiếm Spotlight bám đúng trục Dock.
+            - **Tự động ẩn Dock trong ứng dụng**: Đọc chuẩn trạng thái `presentedProgress` / `isFloatingDockPresented` trên `SBFloatingDockRootViewController` & `SBFloatingDockController` để ẩn hoàn toàn khi mở Cài đặt hoặc ứng dụng, chỉ trượt ra khi vuốt gọi Dock.
+            - **Ẩn Carousel & Search trong App Library / Today View**: Tự động ẩn Solo Carousel khi vuốt sang Today View hoặc Thư viện ứng dụng, đẩy lưới icon/widget Màn hình chính xuống bằng `SBHDefaultIconListLayoutProvider` để tránh đè widget, và giữ mặc định ở Trang 1 (Đồng hồ & Pin).
           files: DuoDock_rootless.deb

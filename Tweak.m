@@ -1,6 +1,6 @@
 #import "Tweak.h"
 
-// MARK: - Device Helper
+// MARK: - Device & Safe KVC Helpers
 static inline BOOL isPadDevice(void) {
     return ([[UIDevice currentDevice] userInterfaceIdiom] == UIUserInterfaceIdiomPad);
 }
@@ -8,14 +8,38 @@ static inline BOOL isPadDevice(void) {
 static inline id safeValueForKey(id obj, NSString *key) {
     if (!obj || !key) return nil;
     @try {
-        SEL sel = NSSelectorFromString(key);
-        if ([obj respondsToSelector:sel]) {
-            return [obj valueForKey:key];
-        }
         return [obj valueForKey:key];
     } @catch (NSException *e) {
         return nil;
     }
+}
+
+static inline BOOL isLandscapeForView(UIView *view) {
+    if (view && view.window) {
+        if (@available(iOS 13.0, *)) {
+            UIWindowScene *scene = view.window.windowScene;
+            if (scene && scene.interfaceOrientation != UIInterfaceOrientationUnknown) {
+                return UIInterfaceOrientationIsLandscape(scene.interfaceOrientation);
+            }
+        }
+        CGSize wb = view.window.bounds.size;
+        if (wb.width > 0 && wb.height > 0 && fabs(wb.width - wb.height) > 1.0) {
+            return wb.width > wb.height;
+        }
+    }
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+            if ([scene isKindOfClass:[UIWindowScene class]]) {
+                UIWindowScene *ws = (UIWindowScene *)scene;
+                if (ws.activationState == UISceneActivationStateForegroundActive &&
+                    ws.interfaceOrientation != UIInterfaceOrientationUnknown) {
+                    return UIInterfaceOrientationIsLandscape(ws.interfaceOrientation);
+                }
+            }
+        }
+    }
+    CGSize sb = [UIScreen mainScreen].bounds.size;
+    return sb.width > sb.height;
 }
 
 // MARK: - Global Configurations
@@ -32,12 +56,12 @@ static CGFloat kVerticalOffset = 0.0;
 static CGFloat kCornerRadius = 41.0;
 
 // iPad Specific Behavior
-static BOOL kShowRecentApps = NO;      // Hiển thị Recent/Suggested Apps trên Dock iPad
-static BOOL kDockInApps = YES;         // Cho phép trượt Dock dọc khi vuốt lên trong App trên iPad
+static BOOL kShowRecentApps = NO;
+static BOOL kDockInApps = YES;
 
 // Deep Dock Styling (Solo & Liquid Glass)
 static BOOL kDockBlurEnabled = YES;
-static NSInteger kDockBlurStyle = 4;   // 0=Tối, 1=Sáng, 2=Siêu Mỏng, 3=Trong Suốt, 4=Liquid Glass (Solo)
+static NSInteger kDockBlurStyle = 4; // 0=Tối, 1=Sáng, 2=Siêu Mỏng, 3=Trong Suốt, 4=Liquid Glass (Solo)
 static CGFloat kDockBlurAlpha = 0.86;
 static BOOL kDockBorderEnabled = YES;
 static CGFloat kDockBorderWidth = 1.0;
@@ -62,10 +86,10 @@ static NSInteger kSearchIconColor = 0; // 0=Trắng, 1=Đen, 2=Xám, 3=Xanh, 4=�
 // Solo-Inspired Top Carousel Hub
 static BOOL kCarouselEnabled = YES;
 static BOOL kCarouselShowInLandscape = YES;
-static CGFloat kCarouselHeightPortrait = 104.0;
-static CGFloat kCarouselHeightLandscape = 82.0;
+static CGFloat kCarouselHeightPortrait = 78.0;
+static CGFloat kCarouselHeightLandscape = 66.0;
 
-// Tags & Weak Global References
+// Tags & Weak Runtime State
 static const NSInteger kDuoDockPlatterTag = 998811;
 static const NSInteger kDuoDockSearchButtonTag = 998822;
 static const NSInteger kDuoDockCarouselTag = 998833;
@@ -73,8 +97,12 @@ static const NSInteger kDuoDockCarouselTag = 998833;
 static __weak DuoDockSearchButton *gDuoDockSearchButton = nil;
 static __weak DuoDockCarouselView *gDuoDockCarousel = nil;
 static __weak SBFloatingDockViewController *gFloatingDockVC = nil;
+static __weak UIViewController *gFloatingDockRootVC = nil;
+static CGRect gLastAppleDockFrame = {0};
+static BOOL gHasAppleDockFrame = NO;
+static BOOL gApplyingDockFrame = NO;
 
-// MARK: - MediaRemote Dynamic Loader (Solo Media Card)
+// MARK: - MediaRemote Dynamic Loader
 typedef void (*MRGetNowPlayingInfoFunc)(dispatch_queue_t queue, void (^completion)(CFDictionaryRef information));
 typedef Boolean (*MRSendCommandFunc)(uint32_t command, CFDictionaryRef options);
 typedef void (*MRRegisterNotificationsFunc)(dispatch_queue_t queue);
@@ -98,7 +126,7 @@ static void initMediaRemote(void) {
     });
 }
 
-// MARK: - Helper to Read & Write Preferences
+// MARK: - Preference Helpers
 static id getPref(NSString *key, id defaultVal) {
     CFPreferencesAppSynchronize(PREF_DOMAIN);
     CFPropertyListRef val = CFPreferencesCopyAppValue((__bridge CFStringRef)key, PREF_DOMAIN);
@@ -132,7 +160,6 @@ static void savePref(NSString *key, id value) {
     [settings writeToFile:path atomically:YES];
 }
 
-// MARK: - Preference Loader (With Smart iPad Gen 9 vs iPhone Defaults)
 static void loadPreferences(void) {
     BOOL pad = isPadDevice();
     
@@ -142,13 +169,9 @@ static void loadPreferences(void) {
     kDockIconScale = [getPref(@"dockIconScale", pad ? @(0.88) : @(0.85)) doubleValue];
     kDockWidth = [getPref(@"dockWidth", pad ? @(82.0) : @(74.0)) doubleValue];
     
-    // Backward compatibility with legacy "dockHeight" and "rightMargin" keys
     id legacyHeight = getPref(@"dockHeight", nil);
-    id portraitHeightPref = getPref(@"dockHeightPortrait", legacyHeight ?: (pad ? @(480.0) : @(320.0)));
-    id landscapeHeightPref = getPref(@"dockHeightLandscape", pad ? @(380.0) : @(240.0));
-    kDockHeightPortrait = [portraitHeightPref doubleValue];
-    kDockHeightLandscape = [landscapeHeightPref doubleValue];
-    
+    kDockHeightPortrait = [getPref(@"dockHeightPortrait", legacyHeight ?: (pad ? @(480.0) : @(320.0))) doubleValue];
+    kDockHeightLandscape = [getPref(@"dockHeightLandscape", pad ? @(380.0) : @(240.0)) doubleValue];
     kAutoOrientationAdapt = [getPref(@"autoOrientationAdapt", @YES) boolValue];
     
     id legacyMargin = getPref(@"rightMargin", nil);
@@ -183,8 +206,8 @@ static void loadPreferences(void) {
     
     kCarouselEnabled = [getPref(@"carouselEnabled", @YES) boolValue];
     kCarouselShowInLandscape = [getPref(@"carouselShowInLandscape", @YES) boolValue];
-    kCarouselHeightPortrait = [getPref(@"carouselHeightPortrait", pad ? @(104.0) : @(92.0)) doubleValue];
-    kCarouselHeightLandscape = [getPref(@"carouselHeightLandscape", pad ? @(82.0) : @(76.0)) doubleValue];
+    kCarouselHeightPortrait = [getPref(@"carouselHeightPortrait", pad ? @(78.0) : @(76.0)) doubleValue];
+    kCarouselHeightLandscape = [getPref(@"carouselHeightLandscape", pad ? @(66.0) : @(62.0)) doubleValue];
 }
 
 // MARK: - Respring Implementation
@@ -210,7 +233,7 @@ static void triggerRespring(void) {
     exit(0);
 }
 
-// MARK: - Glass Styling Helper (Shared across Dock, Search Button & Solo Carousel)
+// MARK: - Glass Styling Helper
 static void applyDuoDockGlassStyleToView(UIView *hostView, UIVisualEffectView *blurView, CGFloat cornerRadius, BOOL isPillEdgeShadow, BOOL syncWithDock) {
     if (!hostView) return;
     
@@ -226,12 +249,11 @@ static void applyDuoDockGlassStyleToView(UIView *hostView, UIVisualEffectView *b
     NSInteger style = syncWithDock ? kDockBlurStyle : 0;
     CGFloat alpha = syncWithDock ? kDockBlurAlpha : 0.85;
     
-    // Border
     if (useBorder) {
-        if (style == 4) { // Solo Liquid Glass luminous specular rim
+        if (style == 4) {
             hostView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.42].CGColor;
             hostView.layer.borderWidth = MAX(borderW, 0.9);
-        } else if (style == 1) { // Kính Sáng
+        } else if (style == 1) {
             hostView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.55].CGColor;
             hostView.layer.borderWidth = borderW;
         } else {
@@ -242,7 +264,6 @@ static void applyDuoDockGlassStyleToView(UIView *hostView, UIVisualEffectView *b
         hostView.layer.borderWidth = 0.0;
     }
     
-    // 3D Shadow
     if (useShadow) {
         hostView.layer.shadowColor = [UIColor blackColor].CGColor;
         hostView.layer.shadowOpacity = (style == 4) ? 0.28 : 0.35;
@@ -254,7 +275,6 @@ static void applyDuoDockGlassStyleToView(UIView *hostView, UIVisualEffectView *b
         hostView.layer.shadowOpacity = 0.0;
     }
     
-    // Blur Material
     if (blurView) {
         blurView.frame = hostView.bounds;
         blurView.layer.cornerRadius = cornerRadius;
@@ -273,16 +293,16 @@ static void applyDuoDockGlassStyleToView(UIView *hostView, UIVisualEffectView *b
             UIBlurEffectStyle blurEffectStyle = UIBlurEffectStyleSystemChromeMaterialDark;
             UIColor *tintOverlay = [UIColor colorWithWhite:0.0 alpha:0.26];
             
-            if (style == 1) { // Kính Sáng
+            if (style == 1) {
                 blurEffectStyle = UIBlurEffectStyleSystemChromeMaterialLight;
                 tintOverlay = [UIColor colorWithWhite:1.0 alpha:0.28];
-            } else if (style == 2) { // Siêu Mỏng
+            } else if (style == 2) {
                 blurEffectStyle = UIBlurEffectStyleSystemUltraThinMaterial;
                 tintOverlay = [UIColor colorWithWhite:0.5 alpha:0.10];
-            } else if (style == 4) { // Liquid Glass (Solo iOS 18+ aesthetic)
+            } else if (style == 4) {
                 blurEffectStyle = UIBlurEffectStyleSystemUltraThinMaterial;
                 tintOverlay = [UIColor colorWithWhite:1.0 alpha:0.14];
-            } else { // Kính Tối
+            } else {
                 blurEffectStyle = UIBlurEffectStyleSystemChromeMaterialDark;
                 tintOverlay = [UIColor colorWithWhite:0.0 alpha:0.28];
             }
@@ -292,22 +312,53 @@ static void applyDuoDockGlassStyleToView(UIView *hostView, UIVisualEffectView *b
     }
 }
 
-// MARK: - Active Bounds & Orientation Helpers (iPad Gen 9 Portrait & Landscape)
-static CGRect getActiveContainerBounds(UIView *preferredView) {
-    if (preferredView && preferredView.bounds.size.width > 100.0 && preferredView.bounds.size.height > 100.0) {
-        return preferredView.bounds;
+// MARK: - Active Bounds, State & Page Detection
+static UIView *resolveRootFolderView(UIView *candidate) {
+    Class rfvClass = objc_getClass("SBRootFolderView");
+    if (rfvClass && candidate && [candidate isKindOfClass:rfvClass]) {
+        return candidate;
+    }
+    UIView *curr = candidate;
+    while (curr) {
+        if (rfvClass && [curr isKindOfClass:rfvClass]) return curr;
+        curr = curr.superview;
     }
     @try {
         Class icClass = objc_getClass("SBIconController");
         if (icClass) {
             id ic = [icClass performSelector:@selector(sharedInstance)];
             UIView *rfv = safeValueForKey(ic, @"_rootFolderView") ?: safeValueForKey(ic, @"rootFolderView");
-            if (rfv && rfv.bounds.size.width > 100.0 && rfv.bounds.size.height > 100.0) {
-                return rfv.bounds;
-            }
+            if (rfv) return rfv;
         }
     } @catch (NSException *e) {}
-    return [UIScreen mainScreen].bounds;
+    return nil;
+}
+
+static CGRect getActiveContainerBounds(UIView *preferredView) {
+    BOOL landscape = isLandscapeForView(preferredView);
+    CGRect result = CGRectZero;
+    
+    if (preferredView && preferredView.window && preferredView.window.bounds.size.width > 100.0 && preferredView.window.bounds.size.height > 100.0) {
+        result = preferredView.window.bounds;
+    } else if (preferredView && preferredView.bounds.size.width > 100.0 && preferredView.bounds.size.height > 100.0) {
+        result = preferredView.bounds;
+    } else {
+        UIView *rfv = resolveRootFolderView(nil);
+        if (rfv && rfv.bounds.size.width > 100.0 && rfv.bounds.size.height > 100.0) {
+            result = rfv.bounds;
+        } else {
+            result = [UIScreen mainScreen].bounds;
+        }
+    }
+    
+    // Enforce exact orientation dimensions during rotation transitions
+    CGFloat w = result.size.width;
+    CGFloat h = result.size.height;
+    if ((landscape && w < h) || (!landscape && w > h)) {
+        result.size = CGSizeMake(h, w);
+    }
+    result.origin = CGPointZero;
+    return result;
 }
 
 static BOOL isAppFrontMost(void) {
@@ -316,7 +367,7 @@ static BOOL isAppFrontMost(void) {
         SEL frontSel = NSSelectorFromString(@"_accessibilityFrontMostApplication");
         if ([app respondsToSelector:frontSel]) {
             id frontApp = ((id (*)(id, SEL))objc_msgSend)(app, frontSel);
-            return (frontApp != nil);
+            if (frontApp != nil) return YES;
         }
     } @catch (NSException *e) {}
     return NO;
@@ -337,6 +388,121 @@ static BOOL isSpotlightCurrentlyShowing(void) {
         }
     } @catch (NSException *e) {}
     return NO;
+}
+
+static void checkRootPageContext(UIView *rfv, BOOL *outInTodayView, BOOL *outInAppLibrary) {
+    if (outInTodayView) *outInTodayView = NO;
+    if (outInAppLibrary) *outInAppLibrary = NO;
+    
+    @try {
+        Class icClass = objc_getClass("SBIconController");
+        if (icClass) {
+            id ic = [icClass performSelector:@selector(sharedInstance)];
+            if ([ic respondsToSelector:@selector(isModalAppLibraryShowing)]) {
+                BOOL modal = ((BOOL (*)(id, SEL))objc_msgSend)(ic, @selector(isModalAppLibraryShowing));
+                if (modal && outInAppLibrary) *outInAppLibrary = YES;
+            }
+            id iconMgr = safeValueForKey(ic, @"iconManager");
+            if (iconMgr && [iconMgr respondsToSelector:@selector(isShowingLeadingCustomView)]) {
+                BOOL lead = ((BOOL (*)(id, SEL))objc_msgSend)(iconMgr, @selector(isShowingLeadingCustomView));
+                if (lead && outInTodayView) *outInTodayView = YES;
+            }
+        }
+        
+        if (rfv) {
+            id curObj = safeValueForKey(rfv, @"currentPageIndex");
+            id firstObj = safeValueForKey(rfv, @"firstIconPageIndex");
+            id lastObj = safeValueForKey(rfv, @"lastIconPageIndex");
+            if (curObj && firstObj && lastObj) {
+                NSInteger cur = [curObj integerValue];
+                NSInteger first = [firstObj integerValue];
+                NSInteger last = [lastObj integerValue];
+                if (cur < first && outInTodayView) *outInTodayView = YES;
+                if (cur > last && outInAppLibrary) *outInAppLibrary = YES;
+            }
+            
+            UIScrollView *sv = safeValueForKey(rfv, @"scrollView") ?: safeValueForKey(rfv, @"_scrollView");
+            if (sv && [sv isKindOfClass:[UIScrollView class]] && sv.bounds.size.width > 50.0 && firstObj && lastObj) {
+                NSInteger first = [firstObj integerValue];
+                NSInteger last = [lastObj integerValue];
+                CGFloat pageW = sv.bounds.size.width;
+                CGFloat offsetX = sv.contentOffset.x;
+                BOOL isRTL = (rfv.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft);
+                if (!isRTL) {
+                    if (offsetX < (first * pageW - pageW * 0.25) && outInTodayView) *outInTodayView = YES;
+                    if (offsetX > (last * pageW + pageW * 0.25) && outInAppLibrary) *outInAppLibrary = YES;
+                }
+            }
+        }
+    } @catch (NSException *e) {}
+}
+
+// Authoritative query across iPadOS 15-18 Floating Dock Controllers
+static void queryFloatingDockPresentation(UIView *dockView, CGRect containerBounds, BOOL *outInApp, BOOL *outShouldShow, CGFloat *outProgress) {
+    BOOL inApp = isAppFrontMost();
+    CGFloat progress = 1.0;
+    BOOL hasPresentedSignal = NO;
+    BOOL explicitlyDismissed = NO;
+    
+    id rootVC = gFloatingDockRootVC ?: gFloatingDockVC.parentViewController;
+    id dockCtrl = nil;
+    @try {
+        Class icClass = objc_getClass("SBIconController");
+        if (icClass) {
+            id ic = [icClass performSelector:@selector(sharedInstance)];
+            dockCtrl = safeValueForKey(ic, @"floatingDockController") ?: safeValueForKey([UIApplication sharedApplication], @"floatingDockController");
+        }
+    } @catch (NSException *e) {}
+    
+    NSArray *candidates = @[
+        gFloatingDockVC ?: [NSNull null],
+        rootVC ?: [NSNull null],
+        dockCtrl ?: [NSNull null]
+    ];
+    
+    for (id obj in candidates) {
+        if (obj == [NSNull null]) continue;
+        if ([obj respondsToSelector:@selector(presentedProgress)]) {
+            CGFloat p = ((CGFloat (*)(id, SEL))objc_msgSend)(obj, @selector(presentedProgress));
+            if (!hasPresentedSignal || p < progress) {
+                progress = p;
+            }
+            hasPresentedSignal = YES;
+        }
+        if ([obj respondsToSelector:@selector(isFloatingDockPresented)]) {
+            BOOL pres = ((BOOL (*)(id, SEL))objc_msgSend)(obj, @selector(isFloatingDockPresented));
+            if (!pres) {
+                explicitlyDismissed = YES;
+            }
+        }
+    }
+    
+    // If Apple's native frame was pushed below screen bottom while an app is open, dock is dismissed
+    if (gHasAppleDockFrame && containerBounds.size.height > 200.0) {
+        if (gLastAppleDockFrame.origin.y >= containerBounds.size.height - 22.0) {
+            if (inApp || explicitlyDismissed || (hasPresentedSignal && progress < 0.1)) {
+                explicitlyDismissed = YES;
+                progress = 0.0;
+            }
+        }
+    }
+    
+    if (explicitlyDismissed && progress < 0.05) {
+        progress = 0.0;
+    }
+    
+    BOOL shouldShow = YES;
+    if (inApp) {
+        if (!kDockInApps || progress <= 0.03 || explicitlyDismissed) {
+            shouldShow = NO;
+        }
+    } else if (explicitlyDismissed && hasPresentedSignal && progress <= 0.03) {
+        shouldShow = NO;
+    }
+    
+    if (outInApp) *outInApp = inApp;
+    if (outShouldShow) *outShouldShow = shouldShow;
+    if (outProgress) *outProgress = progress;
 }
 
 // MARK: - Orientation-Aware Frame Calculation
@@ -361,7 +527,6 @@ static CGRect calculateDuoDockFrameForBounds(CGRect containerBounds) {
     CGFloat bottomSafe = pad ? 28.0 : 28.0;
     CGFloat maxAllowedH = containerBounds.size.height - topSafe - bottomSafe;
     if (kShowSearchButton && maxAllowedH > 220.0) {
-        // Reserve breathing room for Spotlight button when needed
         CGFloat btnReserve = kSearchButtonSize + 20.0;
         if (targetH > maxAllowedH - btnReserve) {
             targetH = maxAllowedH - btnReserve;
@@ -383,11 +548,32 @@ static CGRect calculateDuoDockFrameForBounds(CGRect containerBounds) {
     return CGRectMake(round(x), round(y), round(w), round(targetH));
 }
 
-static CGRect calculateDuoDockFrame(void) {
-    return calculateDuoDockFrameForBounds(getActiveContainerBounds(nil));
+// MARK: - Vertical Icon Layout Engine
+static BOOL isDockIconList(SBIconListView *listView) {
+    if (!listView) return NO;
+    @try {
+        if ([listView respondsToSelector:@selector(isDock)] && listView.isDock) {
+            return YES;
+        }
+        NSString *loc = listView.iconLocation ?: @"";
+        if ([loc containsString:@"Dock"] && ![loc containsString:@"Suggestions"] && ![loc containsString:@"Recent"]) {
+            return YES;
+        }
+    } @catch (NSException *e) {}
+    return NO;
 }
 
-// MARK: - Vertical Icon Layout (Supports iOS 15-18 & iPadOS 18.6.2 SBFloatingDockIconListView)
+static BOOL isRecentDockIconList(SBIconListView *listView) {
+    if (!listView) return NO;
+    @try {
+        NSString *loc = listView.iconLocation ?: @"";
+        if ([loc containsString:@"Suggestions"] || [loc containsString:@"Recent"]) {
+            return YES;
+        }
+    } @catch (NSException *e) {}
+    return NO;
+}
+
 static NSArray<UIView *> *collectOrderedIconViews(UIView *listView) {
     if (!listView) return @[];
     
@@ -411,7 +597,10 @@ static NSArray<UIView *> *collectOrderedIconViews(UIView *listView) {
 }
 
 static void applyVerticalIconLayoutInRect(UIView *listView, CGRect zoneBounds) {
-    if (!listView) return;
+    if (!listView || zoneBounds.size.width < 20.0 || zoneBounds.size.height < 40.0) return;
+    
+    listView.clipsToBounds = NO;
+    listView.layer.masksToBounds = NO;
     
     NSArray<UIView *> *icons = collectOrderedIconViews(listView);
     NSUInteger count = icons.count;
@@ -432,7 +621,8 @@ static void applyVerticalIconLayoutInRect(UIView *listView, CGRect zoneBounds) {
             [((SBIconView *)iconView) setLabelHidden:kHideDockLabels];
         }
         
-        // Reset transform before measuring intrinsic icon bounds
+        iconView.hidden = NO;
+        iconView.alpha = 1.0;
         iconView.transform = CGAffineTransformIdentity;
         
         CGFloat baseW = iconView.bounds.size.width;
@@ -440,8 +630,8 @@ static void applyVerticalIconLayoutInRect(UIView *listView, CGRect zoneBounds) {
         if (baseW < 20.0) baseW = pad ? 64.0 : 60.0;
         if (baseH < 20.0) baseH = baseW;
         
-        CGFloat maxFitW = (dockW - 12.0) / baseW;
-        CGFloat maxFitH = (slotHeight - 4.0) / baseH;
+        CGFloat maxFitW = (dockW - 14.0) / baseW;
+        CGFloat maxFitH = (slotHeight - 6.0) / baseH;
         CGFloat scale = MIN(kDockIconScale, MIN(maxFitW, maxFitH));
         if (scale < 0.42) scale = 0.42;
         if (scale > 1.25) scale = 1.25;
@@ -454,7 +644,7 @@ static void applyVerticalIconLayoutInRect(UIView *listView, CGRect zoneBounds) {
     }
 }
 
-// MARK: - Spotlight Search Trigger (iOS 15 - iPadOS 18.6.2)
+// MARK: - Spotlight Search Trigger
 static void triggerSpotlightSearch(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
@@ -507,7 +697,6 @@ static void triggerSpotlightSearch(void) {
                 return;
             }
             
-            // Fallback for newer SpringBoard Spotlight controllers (iOS 17/18)
             Class spotlightMgrClass = objc_getClass("SBSpotlightDelegateManager") ?: objc_getClass("SBSpotlightController");
             if (spotlightMgrClass && [spotlightMgrClass respondsToSelector:@selector(sharedInstance)]) {
                 id spotCtrl = [spotlightMgrClass performSelector:@selector(sharedInstance)];
@@ -682,15 +871,19 @@ static CGRect calculateDuoDockSearchButtonFrame(CGRect dockFrame, CGRect contain
 
 @end
 
-// MARK: - Solo-Inspired Floating Carousel Hub (Clock/Battery, Media Card, Quick Actions)
+// MARK: - Solo-Inspired Floating Carousel Hub
 static void updateAllLayoutsAnimated(void);
 
-@implementation DuoDockCarouselView
+@implementation DuoDockCarouselView {
+    BOOL _isUpdatingLayout;
+}
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
         initMediaRemote();
+        _savedPage = 0;
+        _isUpdatingLayout = NO;
         
         self.backgroundColor = [UIColor clearColor];
         self.clipsToBounds = NO;
@@ -715,7 +908,7 @@ static void updateAllLayoutsAnimated(void);
         _pageControl.numberOfPages = 3;
         _pageControl.currentPage = 0;
         _pageControl.userInteractionEnabled = NO;
-        _pageControl.transform = CGAffineTransformMakeScale(0.75, 0.75);
+        _pageControl.transform = CGAffineTransformMakeScale(0.70, 0.70);
         [self addSubview:_pageControl];
         
         [self buildPages];
@@ -730,15 +923,9 @@ static void updateAllLayoutsAnimated(void);
                                                  selector:@selector(refreshNowPlayingInfo)
                                                      name:@"kMRMediaRemoteNowPlayingPlaybackStateDidChangeNotification"
                                                    object:nil];
-        
-        [[UIDevice currentDevice] setBatteryMonitoringEnabled:YES];
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(refreshClockAndBattery)
-                                                     name:UIDeviceBatteryLevelDidChangeNotification
-                                                   object:nil];
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                                 selector:@selector(refreshClockAndBattery)
-                                                     name:UIDeviceBatteryStateDidChangeNotification
+                                                     name:UIApplicationSignificantTimeChangeNotification
                                                    object:nil];
         
         __weak DuoDockCarouselView *weakTimerSelf = self;
@@ -762,7 +949,7 @@ static void updateAllLayoutsAnimated(void);
 - (UIButton *)createShortcutButtonWithSymbol:(NSString *)symbol title:(NSString *)title selector:(SEL)action {
     UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
     btn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
-    btn.layer.cornerRadius = 14.0;
+    btn.layer.cornerRadius = 12.0;
     if (@available(iOS 13.0, *)) {
         btn.layer.cornerCurve = kCACornerCurveContinuous;
     }
@@ -771,11 +958,11 @@ static void updateAllLayoutsAnimated(void);
     
     UIImage *img = [UIImage systemImageNamed:symbol];
     if (@available(iOS 13.0, *)) {
-        img = [img imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightSemibold]];
+        img = [img imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:14.0 weight:UIImageSymbolWeightSemibold]];
     }
     [btn setImage:img forState:UIControlStateNormal];
     [btn setTitle:[NSString stringWithFormat:@" %@", title] forState:UIControlStateNormal];
-    btn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightSemibold];
+    btn.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
     btn.tintColor = [UIColor whiteColor];
     [btn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
@@ -787,12 +974,12 @@ static void updateAllLayoutsAnimated(void);
     UIView *page1 = [[UIView alloc] initWithFrame:CGRectZero];
     
     _timeLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    _timeLabel.font = [UIFont monospacedDigitSystemFontOfSize:34.0 weight:UIFontWeightBold];
+    _timeLabel.font = [UIFont monospacedDigitSystemFontOfSize:28.0 weight:UIFontWeightBold];
     _timeLabel.textColor = [UIColor whiteColor];
     [page1 addSubview:_timeLabel];
     
     _dateLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    _dateLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightMedium];
+    _dateLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
     _dateLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.82];
     [page1 addSubview:_dateLabel];
     
@@ -802,7 +989,7 @@ static void updateAllLayoutsAnimated(void);
     [page1 addSubview:_batteryIconView];
     
     _batteryLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    _batteryLabel.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    _batteryLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
     _batteryLabel.textColor = [UIColor whiteColor];
     _batteryLabel.textAlignment = NSTextAlignmentRight;
     [page1 addSubview:_batteryLabel];
@@ -812,7 +999,7 @@ static void updateAllLayoutsAnimated(void);
     
     _artworkImageView = [[UIImageView alloc] initWithFrame:CGRectZero];
     _artworkImageView.contentMode = UIViewContentModeScaleAspectFill;
-    _artworkImageView.layer.cornerRadius = 12.0;
+    _artworkImageView.layer.cornerRadius = 10.0;
     if (@available(iOS 13.0, *)) {
         _artworkImageView.layer.cornerCurve = kCACornerCurveContinuous;
     }
@@ -821,13 +1008,13 @@ static void updateAllLayoutsAnimated(void);
     [page2 addSubview:_artworkImageView];
     
     _trackTitleLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    _trackTitleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightBold];
+    _trackTitleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightBold];
     _trackTitleLabel.textColor = [UIColor whiteColor];
     _trackTitleLabel.text = @"Không có nhạc đang phát";
     [page2 addSubview:_trackTitleLabel];
     
     _trackArtistLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    _trackArtistLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+    _trackArtistLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
     _trackArtistLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.75];
     _trackArtistLabel.text = @"Vuốt để chuyển trang Solo Hub";
     [page2 addSubview:_trackArtistLabel];
@@ -875,11 +1062,13 @@ static void updateAllLayoutsAnimated(void);
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    if (_isUpdatingLayout) return;
     CGFloat pageWidth = scrollView.bounds.size.width;
-    if (pageWidth > 1.0) {
+    if (pageWidth > 1.0 && (scrollView.isDragging || scrollView.isDecelerating || scrollView.isTracking)) {
         NSInteger page = (NSInteger)llround(scrollView.contentOffset.x / pageWidth);
         if (page < 0) page = 0;
         if (page >= (NSInteger)_pages.count) page = _pages.count - 1;
+        _savedPage = page;
         _pageControl.currentPage = page;
     }
 }
@@ -894,7 +1083,7 @@ static void updateAllLayoutsAnimated(void);
         [timeFmt setDateFormat:@"HH:mm"];
         dateFmt = [[NSDateFormatter alloc] init];
         [dateFmt setLocale:[NSLocale localeWithLocaleIdentifier:@"vi_VN"]];
-        [dateFmt setDateFormat:@"EEEE, dd 'Th'MM"];
+        [dateFmt setDateFormat:@"EEEE, dd/MM"];
     });
     
     _timeLabel.text = [timeFmt stringFromDate:now];
@@ -904,17 +1093,29 @@ static void updateAllLayoutsAnimated(void);
     }
     _dateLabel.text = dateStr;
     
-    [[UIDevice currentDevice] setBatteryMonitoringEnabled:YES];
-    float level = [UIDevice currentDevice].batteryLevel;
-    UIDeviceBatteryState state = [UIDevice currentDevice].batteryState;
-    if (level < 0.0f) {
+    // Safe battery lookup via SBUIController (avoids UIDevice.batteryMonitoringEnabled re-entrancy on iOS 17/18)
+    int pct = -1;
+    BOOL charging = NO;
+    @try {
+        Class sbuiCls = objc_getClass("SBUIController");
+        if (sbuiCls && [sbuiCls respondsToSelector:@selector(sharedInstance)]) {
+            id sbui = [sbuiCls performSelector:@selector(sharedInstance)];
+            if ([sbui respondsToSelector:@selector(batteryCapacityAsPercentage)]) {
+                pct = ((int (*)(id, SEL))objc_msgSend)(sbui, @selector(batteryCapacityAsPercentage));
+            }
+            if ([sbui respondsToSelector:@selector(isOnAC)]) {
+                charging = ((BOOL (*)(id, SEL))objc_msgSend)(sbui, @selector(isOnAC));
+            }
+        }
+    } @catch (NSException *e) {}
+    
+    if (pct < 0 || pct > 100) {
         _batteryLabel.text = @"--%";
         _batteryIconView.image = [UIImage systemImageNamed:@"battery.100"];
     } else {
-        int pct = (int)llroundf(level * 100.0f);
         _batteryLabel.text = [NSString stringWithFormat:@"%d%%", pct];
         NSString *iconName = @"battery.100";
-        if (state == UIDeviceBatteryStateCharging || state == UIDeviceBatteryStateFull) {
+        if (charging) {
             iconName = @"battery.100.bolt";
             _batteryIconView.tintColor = [UIColor systemGreenColor];
         } else if (pct <= 20) {
@@ -971,7 +1172,6 @@ static void updateAllLayoutsAnimated(void);
     });
 }
 
-// Media Controls (MRMediaRemoteCommand: 2 = TogglePlayPause, 4 = NextTrack, 5 = PreviousTrack)
 - (void)mediaPrevTapped {
     if (fnMRSendCommand) fnMRSendCommand(5, NULL);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self refreshNowPlayingInfo]; });
@@ -987,7 +1187,6 @@ static void updateAllLayoutsAnimated(void);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self refreshNowPlayingInfo]; });
 }
 
-// Shortcut Actions
 - (void)shortcutSpotlightTapped {
     triggerSpotlightSearch();
 }
@@ -1023,8 +1222,8 @@ static void updateAllLayoutsAnimated(void);
 }
 
 - (void)updateAppearance {
-    CGFloat radius = MIN(self.bounds.size.height / 2.6, 26.0);
-    if (radius < 18.0) radius = 18.0;
+    CGFloat radius = MIN(self.bounds.size.height / 2.6, 22.0);
+    if (radius < 16.0) radius = 16.0;
     applyDuoDockGlassStyleToView(self, _blurView, radius, NO, YES);
     
     BOOL lightGlass = (kDockBlurStyle == 1);
@@ -1058,6 +1257,8 @@ static void updateAllLayoutsAnimated(void);
 }
 
 - (void)updateLayoutForContainerBounds:(CGRect)bounds dockFrame:(CGRect)dockFrame {
+    _isUpdatingLayout = YES;
+    
     BOOL isLandscape = (bounds.size.width > bounds.size.height);
     BOOL pad = isPadDevice();
     
@@ -1067,13 +1268,13 @@ static void updateAllLayoutsAnimated(void);
     
     CGFloat availW = bounds.size.width - leftMargin - rightMargin;
     if (availW < 220.0) availW = 220.0;
-    CGFloat cardW = pad ? MIN(availW, isLandscape ? 620.0 : 580.0) : availW;
+    CGFloat cardW = pad ? MIN(availW, isLandscape ? 580.0 : 540.0) : availW;
     CGFloat cardH = isLandscape ? kCarouselHeightLandscape : kCarouselHeightPortrait;
-    if (cardH < 64.0) cardH = 64.0;
-    if (cardH > 140.0) cardH = 140.0;
+    if (cardH < 56.0) cardH = 56.0;
+    if (cardH > 136.0) cardH = 136.0;
     
     CGFloat cardX = leftMargin + (availW - cardW) / 2.0;
-    CGFloat cardY = pad ? (isLandscape ? 26.0 : 30.0) : 52.0;
+    CGFloat cardY = pad ? (isLandscape ? 24.0 : 28.0) : 50.0;
     
     CGRect targetFrame = CGRectMake(round(cardX), round(cardY), round(cardW), round(cardH));
     if (fabs(self.frame.origin.x - targetFrame.origin.x) > 0.5 ||
@@ -1083,49 +1284,52 @@ static void updateAllLayoutsAnimated(void);
         self.frame = targetFrame;
     }
     
-    CGFloat pageCtrlH = 14.0;
-    _scrollView.frame = CGRectMake(0, 0, cardW, cardH - 10.0);
-    _scrollView.contentSize = CGSizeMake(cardW * _pages.count, cardH - 10.0);
-    _pageControl.frame = CGRectMake(0, cardH - pageCtrlH - 2.0, cardW, pageCtrlH);
+    CGFloat pageCtrlH = 12.0;
+    _scrollView.frame = CGRectMake(0, 0, cardW, cardH - 8.0);
+    _scrollView.contentSize = CGSizeMake(cardW * _pages.count, cardH - 8.0);
+    _pageControl.frame = CGRectMake(0, cardH - pageCtrlH - 1.0, cardW, pageCtrlH);
     
     CGFloat pageH = _scrollView.bounds.size.height;
     for (NSUInteger i = 0; i < _pages.count; i++) {
         _pages[i].frame = CGRectMake(i * cardW, 0, cardW, pageH);
     }
     
-    // Layout Page 1 (Clock + Date + Battery)
-    CGFloat padX = 22.0;
-    CGFloat fontSize = (cardH < 90.0) ? 28.0 : 36.0;
+    // Keep pinned on saved page (defaults to Page 0 Clock/Battery)
+    [_scrollView setContentOffset:CGPointMake(_savedPage * cardW, 0) animated:NO];
+    _pageControl.currentPage = _savedPage;
+    
+    // Page 1: Clock + Date + Battery
+    CGFloat padX = 20.0;
+    CGFloat fontSize = (cardH < 72.0) ? 24.0 : 30.0;
     _timeLabel.font = [UIFont monospacedDigitSystemFontOfSize:fontSize weight:UIFontWeightBold];
-    _timeLabel.frame = CGRectMake(padX, (cardH < 90.0) ? 8.0 : 12.0, cardW * 0.55, fontSize + 4.0);
-    _dateLabel.frame = CGRectMake(padX + 2.0, CGRectGetMaxY(_timeLabel.frame) - 2.0, cardW * 0.65, 20.0);
+    _timeLabel.frame = CGRectMake(padX, (cardH < 72.0) ? 6.0 : 8.0, cardW * 0.52, fontSize + 2.0);
+    _dateLabel.frame = CGRectMake(padX + 2.0, CGRectGetMaxY(_timeLabel.frame) - 2.0, cardW * 0.62, 18.0);
+    _batteryLabel.frame = CGRectMake(cardW - padX - 54.0, (pageH - 22.0) / 2.0, 54.0, 22.0);
+    _batteryIconView.frame = CGRectMake(CGRectGetMinX(_batteryLabel.frame) - 28.0, (pageH - 22.0) / 2.0, 24.0, 22.0);
     
-    _batteryLabel.frame = CGRectMake(cardW - padX - 58.0, (pageH - 22.0) / 2.0, 58.0, 22.0);
-    _batteryIconView.frame = CGRectMake(CGRectGetMinX(_batteryLabel.frame) - 30.0, (pageH - 22.0) / 2.0, 26.0, 22.0);
-    
-    // Layout Page 2 (Now Playing Media)
-    CGFloat artSize = MAX(pageH - 24.0, 44.0);
-    _artworkImageView.frame = CGRectMake(18.0, (pageH - artSize) / 2.0, artSize, artSize);
-    CGFloat controlsW = 122.0;
+    // Page 2: Media Card
+    CGFloat artSize = MAX(pageH - 18.0, 38.0);
+    _artworkImageView.frame = CGRectMake(16.0, (pageH - artSize) / 2.0, artSize, artSize);
+    CGFloat controlsW = 116.0;
     CGFloat textX = CGRectGetMaxX(_artworkImageView.frame) + 12.0;
-    CGFloat textW = MAX(cardW - textX - controlsW - 14.0, 80.0);
-    _trackTitleLabel.frame = CGRectMake(textX, (pageH / 2.0) - 20.0, textW, 22.0);
-    _trackArtistLabel.frame = CGRectMake(textX, (pageH / 2.0) + 2.0, textW, 18.0);
+    CGFloat textW = MAX(cardW - textX - controlsW - 12.0, 80.0);
+    _trackTitleLabel.frame = CGRectMake(textX, (pageH / 2.0) - 18.0, textW, 20.0);
+    _trackArtistLabel.frame = CGRectMake(textX, (pageH / 2.0) + 1.0, textW, 17.0);
     
     UIView *page2 = _pages[1];
     UIView *prevBtn = [page2 viewWithTag:101];
     UIView *nextBtn = [page2 viewWithTag:103];
-    CGFloat btnY = (pageH - 36.0) / 2.0;
-    prevBtn.frame = CGRectMake(cardW - controlsW - 8.0, btnY, 36.0, 36.0);
-    _playPauseButton.frame = CGRectMake(cardW - controlsW + 34.0, btnY, 38.0, 36.0);
-    nextBtn.frame = CGRectMake(cardW - controlsW + 78.0, btnY, 36.0, 36.0);
+    CGFloat btnY = (pageH - 34.0) / 2.0;
+    prevBtn.frame = CGRectMake(cardW - controlsW - 6.0, btnY, 34.0, 34.0);
+    _playPauseButton.frame = CGRectMake(cardW - controlsW + 34.0, btnY, 36.0, 34.0);
+    nextBtn.frame = CGRectMake(cardW - controlsW + 76.0, btnY, 34.0, 34.0);
     
-    // Layout Page 3 (4 Quick Shortcut Pills)
+    // Page 3: 4 Quick Shortcut Pills
     UIView *page3 = _pages[2];
     CGFloat gap = 8.0;
-    CGFloat marginX = 16.0;
+    CGFloat marginX = 14.0;
     CGFloat btnW = (cardW - (marginX * 2.0) - (gap * 3.0)) / 4.0;
-    CGFloat btnH = MIN(pageH - 22.0, 46.0);
+    CGFloat btnH = MIN(pageH - 16.0, 42.0);
     CGFloat rowY = (pageH - btnH) / 2.0;
     for (NSInteger i = 0; i < 4; i++) {
         UIView *b = [page3 viewWithTag:(201 + i)];
@@ -1133,106 +1337,79 @@ static void updateAllLayoutsAnimated(void);
     }
     
     [self updateAppearance];
+    _isUpdatingLayout = NO;
 }
 
 @end
 
 // MARK: - Overlay Management on SBRootFolderView
-static UIView *resolveRootFolderView(UIView *candidate) {
-    Class rfvClass = objc_getClass("SBRootFolderView");
-    if (rfvClass && candidate && [candidate isKindOfClass:rfvClass]) {
-        return candidate;
-    }
-    UIView *curr = candidate;
-    while (curr) {
-        if (rfvClass && [curr isKindOfClass:rfvClass]) return curr;
-        curr = curr.superview;
-    }
-    @try {
-        Class icClass = objc_getClass("SBIconController");
-        if (icClass) {
-            id ic = [icClass performSelector:@selector(sharedInstance)];
-            UIView *rfv = safeValueForKey(ic, @"_rootFolderView") ?: safeValueForKey(ic, @"rootFolderView");
-            if (rfv) return rfv;
-        }
-    } @catch (NSException *e) {}
-    return nil;
-}
-
-static void updateDuoDockSearchButton(UIView *containerView, CGRect dockFrame) {
-    containerView = resolveRootFolderView(containerView);
-    if (!containerView) return;
+static void updateDuoDockOverlaysOnRootView(UIView *candidateView) {
+    UIView *rfv = resolveRootFolderView(candidateView);
+    if (!rfv) return;
     
-    for (UIView *subview in [containerView.subviews copy]) {
+    CGRect bounds = getActiveContainerBounds(rfv);
+    CGRect dockFrame = calculateDuoDockFrameForBounds(bounds);
+    
+    BOOL inTodayView = NO;
+    BOOL inAppLibrary = NO;
+    checkRootPageContext(rfv, &inTodayView, &inAppLibrary);
+    BOOL inApp = isAppFrontMost();
+    BOOL inSpotlight = isSpotlightCurrentlyShowing();
+    BOOL isLandscape = (bounds.size.width > bounds.size.height);
+    
+    // Cleanup duplicate overlays
+    for (UIView *subview in [rfv.subviews copy]) {
         if (subview.tag == kDuoDockSearchButtonTag && subview != gDuoDockSearchButton) {
             [subview removeFromSuperview];
         }
-    }
-    
-    if (!kEnabled || !kShowSearchButton || isAppFrontMost() || isSpotlightCurrentlyShowing()) {
-        if (gDuoDockSearchButton) {
-            gDuoDockSearchButton.hidden = YES;
-        }
-        return;
-    }
-    
-    DuoDockSearchButton *btn = gDuoDockSearchButton;
-    if (!btn || btn.superview != containerView) {
-        if (btn) [btn removeFromSuperview];
-        btn = (DuoDockSearchButton *)[containerView viewWithTag:kDuoDockSearchButtonTag];
-        if (!btn) {
-            CGRect initialFrame = calculateDuoDockSearchButtonFrame(dockFrame, containerView.bounds);
-            btn = [[DuoDockSearchButton alloc] initWithFrame:initialFrame];
-            btn.tag = kDuoDockSearchButtonTag;
-            [containerView addSubview:btn];
-        }
-        gDuoDockSearchButton = btn;
-    }
-    
-    btn.tag = kDuoDockSearchButtonTag;
-    btn.hidden = NO;
-    btn.userInteractionEnabled = YES;
-    [containerView bringSubviewToFront:btn];
-    [btn updateAppearanceWithDockFrame:dockFrame containerBounds:containerView.bounds];
-}
-
-static void updateSoloCarousel(UIView *containerView, CGRect dockFrame) {
-    containerView = resolveRootFolderView(containerView);
-    if (!containerView) return;
-    
-    for (UIView *subview in [containerView.subviews copy]) {
         if (subview.tag == kDuoDockCarouselTag && subview != gDuoDockCarousel) {
             [subview removeFromSuperview];
         }
     }
     
-    BOOL isLandscape = (containerView.bounds.size.width > containerView.bounds.size.height);
-    BOOL shouldHide = (!kEnabled || !kCarouselEnabled || (isLandscape && !kCarouselShowInLandscape) || isAppFrontMost() || isSpotlightCurrentlyShowing());
-    
-    if (shouldHide) {
-        if (gDuoDockCarousel) {
-            gDuoDockCarousel.hidden = YES;
+    // 1. Spotlight Search Button (Hide in Apps, Spotlight, and App Library)
+    BOOL hideSearch = (!kEnabled || !kShowSearchButton || inApp || inSpotlight || inAppLibrary);
+    if (hideSearch) {
+        if (gDuoDockSearchButton) gDuoDockSearchButton.hidden = YES;
+    } else {
+        DuoDockSearchButton *btn = gDuoDockSearchButton;
+        if (!btn || btn.superview != rfv) {
+            if (btn) [btn removeFromSuperview];
+            btn = (DuoDockSearchButton *)[rfv viewWithTag:kDuoDockSearchButtonTag];
+            if (!btn) {
+                btn = [[DuoDockSearchButton alloc] initWithFrame:calculateDuoDockSearchButtonFrame(dockFrame, bounds)];
+                btn.tag = kDuoDockSearchButtonTag;
+                [rfv addSubview:btn];
+            }
+            gDuoDockSearchButton = btn;
         }
-        return;
+        btn.hidden = NO;
+        btn.userInteractionEnabled = YES;
+        [rfv bringSubviewToFront:btn];
+        [btn updateAppearanceWithDockFrame:dockFrame containerBounds:bounds];
     }
     
-    DuoDockCarouselView *carousel = gDuoDockCarousel;
-    if (!carousel || carousel.superview != containerView) {
-        if (carousel) [carousel removeFromSuperview];
-        carousel = (DuoDockCarouselView *)[containerView viewWithTag:kDuoDockCarouselTag];
-        if (!carousel) {
-            carousel = [[DuoDockCarouselView alloc] initWithFrame:CGRectMake(20, 30, 300, 96)];
-            carousel.tag = kDuoDockCarouselTag;
-            [containerView addSubview:carousel];
+    // 2. Solo Carousel Hub (Hide in Apps, Spotlight, Today View, App Library, or Landscape if disabled)
+    BOOL hideCarousel = (!kEnabled || !kCarouselEnabled || (isLandscape && !kCarouselShowInLandscape) || inApp || inSpotlight || inTodayView || inAppLibrary);
+    if (hideCarousel) {
+        if (gDuoDockCarousel) gDuoDockCarousel.hidden = YES;
+    } else {
+        DuoDockCarouselView *carousel = gDuoDockCarousel;
+        if (!carousel || carousel.superview != rfv) {
+            if (carousel) [carousel removeFromSuperview];
+            carousel = (DuoDockCarouselView *)[rfv viewWithTag:kDuoDockCarouselTag];
+            if (!carousel) {
+                carousel = [[DuoDockCarouselView alloc] initWithFrame:CGRectMake(20, 28, 300, 78)];
+                carousel.tag = kDuoDockCarouselTag;
+                [rfv addSubview:carousel];
+            }
+            gDuoDockCarousel = carousel;
         }
-        gDuoDockCarousel = carousel;
+        carousel.hidden = NO;
+        carousel.userInteractionEnabled = YES;
+        [rfv bringSubviewToFront:carousel];
+        [carousel updateLayoutForContainerBounds:bounds dockFrame:dockFrame];
     }
-    
-    carousel.tag = kDuoDockCarouselTag;
-    carousel.hidden = NO;
-    carousel.userInteractionEnabled = YES;
-    [containerView bringSubviewToFront:carousel];
-    [carousel updateLayoutForContainerBounds:containerView.bounds dockFrame:dockFrame];
 }
 
 static void updateAllLayoutsAnimated(void) {
@@ -1241,37 +1418,36 @@ static void updateAllLayoutsAnimated(void) {
             Class iconControllerClass = objc_getClass("SBIconController");
             if (iconControllerClass) {
                 id iconController = [iconControllerClass performSelector:@selector(sharedInstance)];
-                UIView *rootView = resolveRootFolderView(nil);
-                CGRect bounds = getActiveContainerBounds(rootView);
-                CGRect dockFrame = calculateDuoDockFrameForBounds(bounds);
-                
-                if (rootView) {
-                    updateDuoDockSearchButton(rootView, dockFrame);
-                    updateSoloCarousel(rootView, dockFrame);
+                id iconMgr = safeValueForKey(iconController, @"iconManager");
+                id provider = safeValueForKey(iconMgr, @"listLayoutProvider");
+                if (provider && [provider respondsToSelector:@selector(layoutForIconLocation:)]) {
+                    [provider performSelector:@selector(layoutForIconLocation:) withObject:@"SBIconLocationRoot"];
                 }
+                UIView *rfv = resolveRootFolderView(nil);
                 
-                if (gFloatingDockVC) {
-                    [gFloatingDockVC.view setNeedsLayout];
-                    [gFloatingDockVC.floatingDockView setNeedsLayout];
-                }
-                
-                if ([iconController respondsToSelector:@selector(relayout)]) {
-                    [UIView animateWithDuration:0.35 delay:0.0 usingSpringWithDamping:0.86 initialSpringVelocity:0.4 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+                [UIView animateWithDuration:0.32 delay:0.0 usingSpringWithDamping:0.86 initialSpringVelocity:0.4 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+                    if ([iconController respondsToSelector:@selector(relayout)]) {
                         [iconController performSelector:@selector(relayout)];
-                        if (gFloatingDockVC && gFloatingDockVC.floatingDockView) {
-                            [gFloatingDockVC.floatingDockView layoutIfNeeded];
+                    }
+                    if (gFloatingDockVC) {
+                        SBFloatingDockView *fdv = safeValueForKey(gFloatingDockVC, @"floatingDockView") ?: safeValueForKey(gFloatingDockVC, @"_dockView");
+                        if (fdv) {
+                            [fdv setNeedsLayout];
+                            [fdv layoutIfNeeded];
                         }
-                        if (rootView) {
-                            [rootView layoutIfNeeded];
-                        }
-                    } completion:nil];
-                }
+                    }
+                    if (rfv) {
+                        [rfv setNeedsLayout];
+                        [rfv layoutIfNeeded];
+                        updateDuoDockOverlaysOnRootView(rfv);
+                    }
+                } completion:nil];
             }
         } @catch (NSException *e) {}
     });
 }
 
-// MARK: - Notifications Callbacks
+// MARK: - Notification Callbacks
 static void preferencesChanged(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     loadPreferences();
     updateAllLayoutsAnimated();
@@ -1306,7 +1482,7 @@ static void resetNotificationReceived(CFNotificationCenterRef center, void *obse
     preferencesChanged(NULL, NULL, NULL, NULL, NULL);
 }
 
-// MARK: - Safe Swizzle Helper (ARM64 & ARM64e)
+// MARK: - Safe Swizzle Helper
 static void SafeSwizzle(Class cls, SEL origSEL, IMP newIMP, IMP *origIMP) {
     if (!cls) return;
     Method origMethod = class_getInstanceMethod(cls, origSEL);
@@ -1325,7 +1501,7 @@ static void SafeSwizzle(Class cls, SEL origSEL, IMP newIMP, IMP *origIMP) {
     }
 }
 
-// MARK: - Helper to Apply Custom Glass Platter on SBFloatingDockView (iPadOS 15-18.6.2)
+// MARK: - Custom Glass Platter & Native Background Suppression
 static void hideBackgroundMaterialsSafely(UIView *view, UIView *protectedView1, UIView *protectedView2) {
     if (!view) return;
     for (UIView *sub in view.subviews) {
@@ -1354,11 +1530,13 @@ static void styleDuoDockPlatterInView(UIView *dockView, CGFloat cornerRadius, UI
                    ?: safeValueForKey(dockView, @"_platterView");
     
     if (platter) {
-        if (protected1 && [protected1 isDescendantOfView:platter]) {
+        if ((protected1 && [protected1 isDescendantOfView:platter]) ||
+            (protected2 && [protected2 isDescendantOfView:platter])) {
             platter.frame = dockView.bounds;
             platter.hidden = NO;
             platter.alpha = 1.0;
             platter.backgroundColor = [UIColor clearColor];
+            platter.clipsToBounds = NO;
             UIView *platterBg = safeValueForKey(platter, @"backgroundView") ?: safeValueForKey(platter, @"_backgroundView");
             if (platterBg && platterBg != protected1 && ![protected1 isDescendantOfView:platterBg]) {
                 platterBg.hidden = YES;
@@ -1399,74 +1577,74 @@ static void styleDuoDockPlatterInView(UIView *dockView, CGFloat cornerRadius, UI
     applyDuoDockGlassStyleToView(customHost, blur, cornerRadius, YES, YES);
 }
 
-// MARK: - SBFloatingDockView Hooks (Core Engine for iPadOS 18.6.2!)
-static void (*orig_SBFloatingDockView_layoutSubviews)(id, SEL);
-static void custom_SBFloatingDockView_layoutSubviews(SBFloatingDockView *self, SEL _cmd) {
-    if (orig_SBFloatingDockView_layoutSubviews) {
-        orig_SBFloatingDockView_layoutSubviews(self, _cmd);
+// MARK: - SBFloatingDockPlatterView Hooks (Prevent Horizontal Light Platter Flash)
+static void (*orig_SBFloatingDockPlatterView_layoutSubviews)(id, SEL);
+static void custom_SBFloatingDockPlatterView_layoutSubviews(SBFloatingDockPlatterView *self, SEL _cmd) {
+    if (orig_SBFloatingDockPlatterView_layoutSubviews) {
+        orig_SBFloatingDockPlatterView_layoutSubviews(self, _cmd);
     }
-    if (!kEnabled) return;
+    if (!kEnabled || !isPadDevice()) return;
     
-    // Trên iPhone: vô hiệu hóa SBFloatingDockView nếu có tweak khác bật (giữ hành vi cũ)
-    if (!isPadDevice()) {
-        @try {
-            self.hidden = YES;
-            self.alpha = 0.0;
-            self.userInteractionEnabled = NO;
-        } @catch (NSException *e) {}
-        return;
-    }
-    
-    // Trên iPad (iPadOS 18.6.2 / iPad Gen 9): SBFloatingDockView CHÍNH LÀ Dock gốc!
     @try {
-        BOOL inApp = isAppFrontMost();
-        CGFloat presentedProgress = 1.0;
-        if (gFloatingDockVC && [gFloatingDockVC respondsToSelector:@selector(presentedProgress)]) {
-            presentedProgress = ((CGFloat (*)(id, SEL))objc_msgSend)(gFloatingDockVC, @selector(presentedProgress));
+        UIView *bg = safeValueForKey(self, @"backgroundView") ?: safeValueForKey(self, @"_backgroundView");
+        if (bg) {
+            bg.hidden = YES;
+            bg.alpha = 0.0;
         }
+        hideBackgroundMaterialsSafely(self, nil, nil);
+    } @catch (NSException *e) {}
+}
+
+// MARK: - SBFloatingDockView Hooks (iPadOS 18.6.2 Frame Lock + In-App Hide + Layout)
+static void applyFloatingDockLayout(SBFloatingDockView *dockView) {
+    if (!dockView || !kEnabled || !isPadDevice()) return;
+    
+    @try {
+        CGRect containerBounds = getActiveContainerBounds(dockView.superview);
+        BOOL inApp = NO;
+        BOOL shouldShow = YES;
+        CGFloat presentedProgress = 1.0;
+        queryFloatingDockPresentation(dockView, containerBounds, &inApp, &shouldShow, &presentedProgress);
         
-        if (inApp && (!kDockInApps || presentedProgress <= 0.03)) {
-            self.hidden = YES;
-            self.alpha = 0.0;
-            self.userInteractionEnabled = NO;
+        if (!shouldShow) {
+            dockView.hidden = YES;
+            dockView.alpha = 0.0;
+            dockView.userInteractionEnabled = NO;
             return;
         }
         
-        self.hidden = NO;
-        self.alpha = inApp ? MIN(1.0, presentedProgress * 1.15) : 1.0;
-        self.userInteractionEnabled = YES;
-        self.clipsToBounds = NO;
-        self.layer.masksToBounds = NO;
+        dockView.hidden = NO;
+        dockView.alpha = inApp ? MIN(1.0, presentedProgress * 1.15) : 1.0;
+        dockView.userInteractionEnabled = YES;
+        dockView.clipsToBounds = NO;
+        dockView.layer.masksToBounds = NO;
         
-        CGRect containerBounds = getActiveContainerBounds(self.superview);
         CGRect dockFrame = calculateDuoDockFrameForBounds(containerBounds);
-        
-        // Hiệu ứng trượt ngang mượt từ mép màn hình khi vuốt gọi Dock trong App
         if (inApp && presentedProgress < 0.99) {
-            CGFloat slideDist = (dockFrame.size.width + kEdgeMargin + 20.0) * (1.0 - presentedProgress);
+            CGFloat slideDist = (dockFrame.size.width + kEdgeMargin + 24.0) * (1.0 - presentedProgress);
             dockFrame.origin.x += (kDockSide == 0 ? -slideDist : slideDist);
         }
         
-        if (fabs(self.frame.origin.x - dockFrame.origin.x) > 0.5 ||
-            fabs(self.frame.origin.y - dockFrame.origin.y) > 0.5 ||
-            fabs(self.frame.size.width - dockFrame.size.width) > 0.5 ||
-            fabs(self.frame.size.height - dockFrame.size.height) > 0.5) {
-            self.frame = dockFrame;
+        if (fabs(dockView.frame.origin.x - dockFrame.origin.x) > 0.5 ||
+            fabs(dockView.frame.origin.y - dockFrame.origin.y) > 0.5 ||
+            fabs(dockView.frame.size.width - dockFrame.size.width) > 0.5 ||
+            fabs(dockView.frame.size.height - dockFrame.size.height) > 0.5) {
+            gApplyingDockFrame = YES;
+            dockView.frame = dockFrame;
+            gApplyingDockFrame = NO;
         }
         
         CGFloat radius = (kCornerRadius > 0) ? MIN(kCornerRadius, dockFrame.size.width / 2.0) : (dockFrame.size.width / 2.0);
         
-        UIView *userList = safeValueForKey(self, @"userIconListView") ?: safeValueForKey(self, @"_userIconListView");
-        UIView *recentList = safeValueForKey(self, @"recentIconListView") ?: safeValueForKey(self, @"_recentIconListView");
-        UIView *divider = safeValueForKey(self, @"dividerView") ?: safeValueForKey(self, @"_dividerView");
+        UIView *userList = safeValueForKey(dockView, @"userIconListView") ?: safeValueForKey(dockView, @"_userIconListView");
+        UIView *recentList = safeValueForKey(dockView, @"recentIconListView") ?: safeValueForKey(dockView, @"_recentIconListView");
+        UIView *divider = safeValueForKey(dockView, @"dividerView") ?: safeValueForKey(dockView, @"_dividerView");
         
-        // Tìm dự phòng nếu KVC tên biến thay đổi trên iPadOS 18.6.2
         if (!userList) {
             Class iconListCls = objc_getClass("SBIconListView");
-            for (UIView *sub in self.subviews) {
+            for (UIView *sub in dockView.subviews) {
                 if (iconListCls && [sub isKindOfClass:iconListCls]) {
-                    NSString *loc = safeValueForKey(sub, @"iconLocation") ?: @"";
-                    if ([loc containsString:@"Suggestions"] || [loc containsString:@"Recent"]) {
+                    if (isRecentDockIconList((SBIconListView *)sub)) {
                         if (!recentList) recentList = sub;
                     } else {
                         userList = sub;
@@ -1475,7 +1653,7 @@ static void custom_SBFloatingDockView_layoutSubviews(SBFloatingDockView *self, S
             }
         }
         
-        styleDuoDockPlatterInView(self, radius, userList, recentList);
+        styleDuoDockPlatterInView(dockView, radius, userList, recentList);
         
         NSArray *recentIcons = collectOrderedIconViews(recentList);
         BOOL showRecent = (kShowRecentApps && recentList && recentIcons.count > 0);
@@ -1516,17 +1694,63 @@ static void custom_SBFloatingDockView_layoutSubviews(SBFloatingDockView *self, S
             }
             if (userList) {
                 userList.hidden = NO;
-                userList.frame = self.bounds;
-                applyVerticalIconLayoutInRect(userList, self.bounds);
+                userList.frame = dockView.bounds;
+                applyVerticalIconLayoutInRect(userList, dockView.bounds);
             }
         }
         
-        UIView *rfv = resolveRootFolderView(nil);
-        if (rfv) {
-            updateDuoDockSearchButton(rfv, dockFrame);
-            updateSoloCarousel(rfv, dockFrame);
+        updateDuoDockOverlaysOnRootView(nil);
+    } @catch (NSException *e) {
+        gApplyingDockFrame = NO;
+    }
+}
+
+static void (*orig_SBFloatingDockView_setFrame)(id, SEL, CGRect);
+static void custom_SBFloatingDockView_setFrame(SBFloatingDockView *self, SEL _cmd, CGRect frame) {
+    CGRect finalFrame = frame;
+    if (!gApplyingDockFrame && kEnabled && isPadDevice()) {
+        gLastAppleDockFrame = frame;
+        gHasAppleDockFrame = YES;
+        
+        CGRect containerBounds = getActiveContainerBounds(self.superview);
+        BOOL inApp = NO;
+        BOOL shouldShow = YES;
+        CGFloat presentedProgress = 1.0;
+        queryFloatingDockPresentation(self, containerBounds, &inApp, &shouldShow, &presentedProgress);
+        
+        if (shouldShow) {
+            finalFrame = calculateDuoDockFrameForBounds(containerBounds);
+            if (inApp && presentedProgress < 0.99) {
+                CGFloat slideDist = (finalFrame.size.width + kEdgeMargin + 24.0) * (1.0 - presentedProgress);
+                finalFrame.origin.x += (kDockSide == 0 ? -slideDist : slideDist);
+            }
         }
-    } @catch (NSException *e) {}
+    }
+    if (orig_SBFloatingDockView_setFrame) {
+        orig_SBFloatingDockView_setFrame(self, _cmd, finalFrame);
+    }
+    if (!gApplyingDockFrame && kEnabled && isPadDevice()) {
+        applyFloatingDockLayout(self);
+    }
+}
+
+static void (*orig_SBFloatingDockView_layoutSubviews)(id, SEL);
+static void custom_SBFloatingDockView_layoutSubviews(SBFloatingDockView *self, SEL _cmd) {
+    if (orig_SBFloatingDockView_layoutSubviews) {
+        orig_SBFloatingDockView_layoutSubviews(self, _cmd);
+    }
+    if (!kEnabled) return;
+    
+    if (!isPadDevice()) {
+        @try {
+            self.hidden = YES;
+            self.alpha = 0.0;
+            self.userInteractionEnabled = NO;
+        } @catch (NSException *e) {}
+        return;
+    }
+    
+    applyFloatingDockLayout(self);
 }
 
 static UIView *(*orig_SBFloatingDockView_hitTest)(id, SEL, CGPoint, UIEvent *);
@@ -1545,7 +1769,7 @@ static UIView *custom_SBFloatingDockView_hitTest(UIView *self, SEL _cmd, CGPoint
     return nil;
 }
 
-// MARK: - SBFloatingDockViewController Hooks (Ensure Superview & Rotation Sync on iPadOS 18.6.2)
+// MARK: - SBFloatingDockViewController & SBFloatingDockRootViewController Hooks
 static void (*orig_SBFloatingDockVC_layoutFloatingDockView)(id, SEL);
 static void custom_SBFloatingDockVC_layoutFloatingDockView(SBFloatingDockViewController *self, SEL _cmd) {
     if (orig_SBFloatingDockVC_layoutFloatingDockView) {
@@ -1557,8 +1781,7 @@ static void custom_SBFloatingDockVC_layoutFloatingDockView(SBFloatingDockViewCon
     @try {
         SBFloatingDockView *dockView = safeValueForKey(self, @"floatingDockView") ?: safeValueForKey(self, @"_dockView");
         if (dockView) {
-            [dockView setNeedsLayout];
-            [dockView layoutIfNeeded];
+            applyFloatingDockLayout(dockView);
         }
     } @catch (NSException *e) {}
 }
@@ -1577,8 +1800,7 @@ static void custom_SBFloatingDockVC_viewDidLayoutSubviews(SBFloatingDockViewCont
         }
         SBFloatingDockView *dockView = safeValueForKey(self, @"floatingDockView") ?: safeValueForKey(self, @"_dockView");
         if (dockView) {
-            [dockView setNeedsLayout];
-            [dockView layoutIfNeeded];
+            applyFloatingDockLayout(dockView);
         }
     } @catch (NSException *e) {}
 }
@@ -1588,22 +1810,43 @@ static void custom_SBFloatingDockVC_viewWillTransition(SBFloatingDockViewControl
     if (orig_SBFloatingDockVC_viewWillTransition) {
         orig_SBFloatingDockVC_viewWillTransition(self, _cmd, size, coordinator);
     }
+    gFloatingDockVC = self;
     if (!kEnabled || !isPadDevice()) return;
     
     if (coordinator) {
         [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
             @try {
                 SBFloatingDockView *dockView = safeValueForKey(self, @"floatingDockView") ?: safeValueForKey(self, @"_dockView");
-                if (dockView) {
-                    [dockView setNeedsLayout];
-                    [dockView layoutIfNeeded];
-                }
+                if (dockView) applyFloatingDockLayout(dockView);
             } @catch (NSException *e) {}
-        } completion:nil];
+        } completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            @try {
+                SBFloatingDockView *dockView = safeValueForKey(self, @"floatingDockView") ?: safeValueForKey(self, @"_dockView");
+                if (dockView) applyFloatingDockLayout(dockView);
+            } @catch (NSException *e) {}
+        }];
     }
 }
 
-// MARK: - SBDockView Hooks (iPhone iOS 15 - 18 Support)
+static void (*orig_SBFloatingDockRootVC_viewDidLayoutSubviews)(id, SEL);
+static void custom_SBFloatingDockRootVC_viewDidLayoutSubviews(UIViewController *self, SEL _cmd) {
+    if (orig_SBFloatingDockRootVC_viewDidLayoutSubviews) {
+        orig_SBFloatingDockRootVC_viewDidLayoutSubviews(self, _cmd);
+    }
+    gFloatingDockRootVC = self;
+    if (!kEnabled || !isPadDevice()) return;
+    
+    @try {
+        SBFloatingDockViewController *vc = safeValueForKey(self, @"floatingDockViewController");
+        if (vc) {
+            gFloatingDockVC = vc;
+            SBFloatingDockView *dockView = safeValueForKey(vc, @"floatingDockView") ?: safeValueForKey(vc, @"_dockView");
+            if (dockView) applyFloatingDockLayout(dockView);
+        }
+    } @catch (NSException *e) {}
+}
+
+// MARK: - Classic SBDockView Hooks (iPhone iOS 15 - 18)
 static void (*orig_SBDockView_layoutSubviews)(id, SEL);
 static void custom_SBDockView_layoutSubviews(UIView *self, SEL _cmd) {
     if (orig_SBDockView_layoutSubviews) {
@@ -1634,22 +1877,11 @@ static void custom_SBDockView_layoutSubviews(UIView *self, SEL _cmd) {
             applyVerticalIconLayoutInRect(iconListView, self.bounds);
         }
         
-        if (self.superview && ![self.superview isKindOfClass:objc_getClass("SBRootFolderView")]) {
-            UIView *straySearch = [self.superview viewWithTag:kDuoDockSearchButtonTag];
-            if (straySearch) [straySearch removeFromSuperview];
-            UIView *strayCarousel = [self.superview viewWithTag:kDuoDockCarouselTag];
-            if (strayCarousel) [strayCarousel removeFromSuperview];
-        }
-        
-        UIView *rfv = resolveRootFolderView(self.superview);
-        if (rfv) {
-            updateDuoDockSearchButton(rfv, dockFrame);
-            updateSoloCarousel(rfv, dockFrame);
-        }
+        updateDuoDockOverlaysOnRootView(self.superview);
     } @catch (NSException *e) {}
 }
 
-// MARK: - SBRootFolderView & SBIconController Hooks (Rotation + Overlays)
+// MARK: - SBRootFolderView & SBIconController Hooks
 static CGRect (*orig_SBRootFolderView_frameForDockView)(id, SEL);
 static CGRect custom_SBRootFolderView_frameForDockView(UIView *self, SEL _cmd) {
     if (kEnabled && !isPadDevice()) {
@@ -1667,26 +1899,16 @@ static void custom_SBRootFolderView_layoutSubviews(UIView *self, SEL _cmd) {
         orig_SBRootFolderView_layoutSubviews(self, _cmd);
     }
     if (!kEnabled) return;
-    
-    @try {
-        CGRect dockFrame = CGRectZero;
-        if (isPadDevice() && gFloatingDockVC) {
-            SBFloatingDockView *fdv = safeValueForKey(gFloatingDockVC, @"floatingDockView") ?: safeValueForKey(gFloatingDockVC, @"_dockView");
-            if (fdv && !fdv.hidden) {
-                dockFrame = fdv.frame;
-            }
-        }
-        if (CGRectIsEmpty(dockFrame)) {
-            SBDockView *dock = safeValueForKey(self, @"dockView");
-            if (dock && !isPadDevice()) {
-                dockFrame = dock.frame;
-            } else {
-                dockFrame = calculateDuoDockFrameForBounds(self.bounds);
-            }
-        }
-        updateDuoDockSearchButton(self, dockFrame);
-        updateSoloCarousel(self, dockFrame);
-    } @catch (NSException *e) {}
+    updateDuoDockOverlaysOnRootView(self);
+}
+
+static void (*orig_SBRootFolderView_scrollViewDidScroll)(id, SEL, UIScrollView *);
+static void custom_SBRootFolderView_scrollViewDidScroll(UIView *self, SEL _cmd, UIScrollView *scrollView) {
+    if (orig_SBRootFolderView_scrollViewDidScroll) {
+        orig_SBRootFolderView_scrollViewDidScroll(self, _cmd, scrollView);
+    }
+    if (!kEnabled) return;
+    updateDuoDockOverlaysOnRootView(self);
 }
 
 static void (*orig_SBIconController_viewWillTransition)(id, SEL, CGSize, id);
@@ -1699,34 +1921,93 @@ static void custom_SBIconController_viewWillTransition(id self, SEL _cmd, CGSize
     if (coordinator) {
         [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
             @try {
-                UIView *rfv = resolveRootFolderView(nil);
-                CGRect bounds = getActiveContainerBounds(rfv);
-                CGRect dockFrame = calculateDuoDockFrameForBounds(bounds);
-                if (rfv) {
-                    updateDuoDockSearchButton(rfv, dockFrame);
-                    updateSoloCarousel(rfv, dockFrame);
+                if (gFloatingDockVC) {
+                    SBFloatingDockView *fdv = safeValueForKey(gFloatingDockVC, @"floatingDockView") ?: safeValueForKey(gFloatingDockVC, @"_dockView");
+                    if (fdv) applyFloatingDockLayout(fdv);
                 }
+                updateDuoDockOverlaysOnRootView(nil);
                 if ([self respondsToSelector:@selector(relayout)]) {
                     [self performSelector:@selector(relayout)];
                 }
             } @catch (NSException *e) {}
-        } completion:nil];
+        } completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            updateAllLayoutsAnimated();
+        }];
     }
 }
 
-// MARK: - SBIconListView Hooks (Dock Icon Capacity + Anti-Overlap Portrait/Landscape Grid)
-static BOOL isDockIconList(SBIconListView *listView) {
-    if (!listView) return NO;
-    @try {
-        if ([listView respondsToSelector:@selector(isDock)] && listView.isDock) {
-            return YES;
+// MARK: - SBIconListView & SBHDefaultIconListLayoutProvider Hooks
+static const void *kOrigPortraitInsetsKey = &kOrigPortraitInsetsKey;
+static const void *kOrigLandscapeInsetsKey = &kOrigLandscapeInsetsKey;
+
+static UIEdgeInsets computeAdjustedRootInsets(UIEdgeInsets baseInsets, BOOL isLandscape) {
+    BOOL pad = isPadDevice();
+    UIEdgeInsets adjusted = baseInsets;
+    
+    if (kHomeCompressGrid) {
+        CGFloat configuredInset = isLandscape ? kHomeSideInsetLandscape : kHomeSideInsetPortrait;
+        CGFloat dockOccupied = (configuredInset > 0) ? configuredInset : (kDockWidth + kEdgeMargin + 12.0);
+        if (kDockSide == 0) {
+            adjusted.left += dockOccupied;
+        } else {
+            adjusted.right += dockOccupied;
         }
-        NSString *loc = listView.iconLocation ?: @"";
-        if ([loc containsString:@"Dock"] && ![loc containsString:@"Suggestions"] && ![loc containsString:@"Recent"]) {
-            return YES;
+    }
+    
+    if (kCarouselEnabled && (!isLandscape || kCarouselShowInLandscape)) {
+        CGFloat carH = isLandscape ? kCarouselHeightLandscape : kCarouselHeightPortrait;
+        CGFloat topPad = (pad ? 26.0 : 48.0) + carH + 10.0;
+        if (adjusted.top < topPad) {
+            adjusted.top = topPad;
         }
-    } @catch (NSException *e) {}
-    return NO;
+    }
+    
+    if (kExpandBottomRows) {
+        CGFloat minBottom = pad ? (isLandscape ? 30.0 : 34.0) : 12.0;
+        if (adjusted.bottom > minBottom) {
+            adjusted.bottom = minBottom;
+        }
+    }
+    return adjusted;
+}
+
+static id (*orig_SBHLayoutProvider_layoutForIconLocation)(id, SEL, NSString *);
+static id custom_SBHLayoutProvider_layoutForIconLocation(id self, SEL _cmd, NSString *location) {
+    id layout = nil;
+    if (orig_SBHLayoutProvider_layoutForIconLocation) {
+        layout = orig_SBHLayoutProvider_layoutForIconLocation(self, _cmd, location);
+    }
+    if (!layout || !location) return layout;
+    
+    if ([location isEqualToString:@"SBIconLocationRoot"]) {
+        @try {
+            SBIconListGridLayoutConfiguration *cfg = nil;
+            if ([layout respondsToSelector:@selector(layoutConfiguration)]) {
+                cfg = [layout layoutConfiguration];
+            }
+            if (cfg && [cfg respondsToSelector:@selector(portraitLayoutInsets)] && [cfg respondsToSelector:@selector(setPortraitLayoutInsets:)]) {
+                NSValue *savedP = objc_getAssociatedObject(cfg, kOrigPortraitInsetsKey);
+                if (!savedP) {
+                    UIEdgeInsets origP = [cfg portraitLayoutInsets];
+                    savedP = [NSValue valueWithUIEdgeInsets:origP];
+                    objc_setAssociatedObject(cfg, kOrigPortraitInsetsKey, savedP, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                UIEdgeInsets adjP = kEnabled ? computeAdjustedRootInsets([savedP UIEdgeInsetsValue], NO) : [savedP UIEdgeInsetsValue];
+                [cfg setPortraitLayoutInsets:adjP];
+            }
+            if (cfg && [cfg respondsToSelector:@selector(landscapeLayoutInsets)] && [cfg respondsToSelector:@selector(setLandscapeLayoutInsets:)]) {
+                NSValue *savedL = objc_getAssociatedObject(cfg, kOrigLandscapeInsetsKey);
+                if (!savedL) {
+                    UIEdgeInsets origL = [cfg landscapeLayoutInsets];
+                    savedL = [NSValue valueWithUIEdgeInsets:origL];
+                    objc_setAssociatedObject(cfg, kOrigLandscapeInsetsKey, savedL, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                UIEdgeInsets adjL = kEnabled ? computeAdjustedRootInsets([savedL UIEdgeInsetsValue], YES) : [savedL UIEdgeInsetsValue];
+                [cfg setLandscapeLayoutInsets:adjL];
+            }
+        } @catch (NSException *e) {}
+    }
+    return layout;
 }
 
 static NSUInteger (*orig_SBIconListView_maximumIconCount)(id, SEL);
@@ -1750,36 +2031,45 @@ static UIEdgeInsets custom_SBIconListView_layoutInsetsForOrientation(SBIconListV
     
     @try {
         NSString *loc = self.iconLocation ?: @"";
-        BOOL isRootGrid = !isDockIconList(self) && ([loc isEqualToString:@"SBIconLocationRoot"] || [loc hasPrefix:@"SBIconLocationRoot"]);
+        BOOL isRootGrid = !isDockIconList(self) && [loc isEqualToString:@"SBIconLocationRoot"];
         if (isRootGrid) {
             BOOL isLandscape = (orientation == UIInterfaceOrientationLandscapeLeft || orientation == UIInterfaceOrientationLandscapeRight);
-            BOOL pad = isPadDevice();
-            
-            if (kHomeCompressGrid) {
-                CGFloat configuredInset = isLandscape ? kHomeSideInsetLandscape : kHomeSideInsetPortrait;
-                CGFloat dockOccupied = (configuredInset > 0) ? configuredInset : (kDockWidth + kEdgeMargin + 12.0);
-                if (kDockSide == 0) {
-                    insets.left += dockOccupied;
-                } else {
-                    insets.right += dockOccupied;
-                }
-            }
-            
-            if (kCarouselEnabled && (!isLandscape || kCarouselShowInLandscape)) {
-                CGFloat carH = isLandscape ? kCarouselHeightLandscape : kCarouselHeightPortrait;
-                CGFloat topPad = (pad ? 28.0 : 48.0) + carH + 12.0;
-                if (insets.top < topPad) {
-                    insets.top = topPad;
-                }
-            }
-            
-            if (kExpandBottomRows) {
-                insets.bottom = pad ? (isLandscape ? 32.0 : 38.0) : 12.0;
-            }
+            return computeAdjustedRootInsets(insets, isLandscape);
         }
     } @catch (NSException *e) {}
     
     return insets;
+}
+
+// Keep Dock Icons strictly vertical even when SpringBoard calls layoutIconsNow / layoutSubviews directly!
+static void enforceDockListVerticalIfApplicable(SBIconListView *listView) {
+    if (!kEnabled || !listView) return;
+    if (isDockIconList(listView)) {
+        applyVerticalIconLayoutInRect(listView, listView.bounds);
+    } else if (isRecentDockIconList(listView) && isPadDevice()) {
+        if (!kShowRecentApps) {
+            listView.hidden = YES;
+            listView.alpha = 0.0;
+        } else {
+            applyVerticalIconLayoutInRect(listView, listView.bounds);
+        }
+    }
+}
+
+static void (*orig_SBIconListView_layoutSubviews)(id, SEL);
+static void custom_SBIconListView_layoutSubviews(SBIconListView *self, SEL _cmd) {
+    if (orig_SBIconListView_layoutSubviews) {
+        orig_SBIconListView_layoutSubviews(self, _cmd);
+    }
+    enforceDockListVerticalIfApplicable(self);
+}
+
+static void (*orig_SBIconListView_layoutIconsNow)(id, SEL);
+static void custom_SBIconListView_layoutIconsNow(SBIconListView *self, SEL _cmd) {
+    if (orig_SBIconListView_layoutIconsNow) {
+        orig_SBIconListView_layoutIconsNow(self, _cmd);
+    }
+    enforceDockListVerticalIfApplicable(self);
 }
 
 static void (*orig_SBIconView_setLabelHidden)(id, SEL, BOOL);
@@ -1787,8 +2077,10 @@ static void custom_SBIconView_setLabelHidden(SBIconView *self, SEL _cmd, BOOL hi
     BOOL targetHidden = hidden;
     if (kEnabled) {
         BOOL inDock = NO;
-        if (self.superview && [self.superview isKindOfClass:objc_getClass("SBIconListView")]) {
-            inDock = isDockIconList((SBIconListView *)self.superview);
+        Class listCls = objc_getClass("SBIconListView");
+        if (listCls && self.superview && [self.superview isKindOfClass:listCls]) {
+            SBIconListView *lv = (SBIconListView *)self.superview;
+            inDock = isDockIconList(lv) || isRecentDockIconList(lv);
         }
         if (inDock) {
             targetHidden = kHideDockLabels;
@@ -1801,7 +2093,7 @@ static void custom_SBIconView_setLabelHidden(SBIconView *self, SEL _cmd, BOOL hi
     }
 }
 
-// MARK: - Preferences.app Hooks & Action Handlers (iPad Popover Safe!)
+// MARK: - Preferences.app Hooks
 static void prefs_performRespring(void) {
     CFNotificationCenterPostNotification(
         CFNotificationCenterGetDarwinNotifyCenter(),
@@ -1846,7 +2138,6 @@ static void prefs_respringPrompt(UIViewController *controller, SEL _cmd, id send
             alert.popoverPresentationController.sourceRect = CGRectMake(controller.view.bounds.size.width / 2.0, 44.0, 1.0, 1.0);
         }
     }
-    
     [controller presentViewController:alert animated:YES completion:nil];
 }
 
@@ -1921,11 +2212,31 @@ __attribute__((constructor)) static void DuoDockInit(void) {
             CFNotificationSuspensionBehaviorDeliverImmediately
         );
         
-        // iPadOS Floating Dock Engine (iPadOS 15 - 18.6.2, iPad Gen 9)
+        // Rotation observers to guarantee iPad Portrait <-> Landscape stability
+        NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+        [nc addObserverForName:UIApplicationDidChangeStatusBarOrientationNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(__unused NSNotification *note) {
+            updateAllLayoutsAnimated();
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                updateAllLayoutsAnimated();
+            });
+        }];
+        [nc addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(__unused NSNotification *note) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                updateAllLayoutsAnimated();
+            });
+        }];
+        
+        // iPadOS Floating Dock Engine
         Class floatDockClass = objc_getClass("SBFloatingDockView");
         if (floatDockClass) {
+            SafeSwizzle(floatDockClass, @selector(setFrame:), (IMP)custom_SBFloatingDockView_setFrame, (IMP *)&orig_SBFloatingDockView_setFrame);
             SafeSwizzle(floatDockClass, @selector(layoutSubviews), (IMP)custom_SBFloatingDockView_layoutSubviews, (IMP *)&orig_SBFloatingDockView_layoutSubviews);
             SafeSwizzle(floatDockClass, @selector(hitTest:withEvent:), (IMP)custom_SBFloatingDockView_hitTest, (IMP *)&orig_SBFloatingDockView_hitTest);
+        }
+        
+        Class platterClass = objc_getClass("SBFloatingDockPlatterView");
+        if (platterClass) {
+            SafeSwizzle(platterClass, @selector(layoutSubviews), (IMP)custom_SBFloatingDockPlatterView_layoutSubviews, (IMP *)&orig_SBFloatingDockPlatterView_layoutSubviews);
         }
         
         Class floatDockVCClass = objc_getClass("SBFloatingDockViewController");
@@ -1935,17 +2246,23 @@ __attribute__((constructor)) static void DuoDockInit(void) {
             SafeSwizzle(floatDockVCClass, NSSelectorFromString(@"_layoutFloatingDockView"), (IMP)custom_SBFloatingDockVC_layoutFloatingDockView, (IMP *)&orig_SBFloatingDockVC_layoutFloatingDockView);
         }
         
+        Class floatDockRootVCClass = objc_getClass("SBFloatingDockRootViewController");
+        if (floatDockRootVCClass) {
+            SafeSwizzle(floatDockRootVCClass, @selector(viewDidLayoutSubviews), (IMP)custom_SBFloatingDockRootVC_viewDidLayoutSubviews, (IMP *)&orig_SBFloatingDockRootVC_viewDidLayoutSubviews);
+        }
+        
         // Classic iPhone Dock Engine
         Class dockViewClass = objc_getClass("SBDockView");
         if (dockViewClass) {
             SafeSwizzle(dockViewClass, @selector(layoutSubviews), (IMP)custom_SBDockView_layoutSubviews, (IMP *)&orig_SBDockView_layoutSubviews);
         }
         
-        // Root Folder & Rotation Coordinator
+        // Root Folder, Page Scroll & Rotation Coordinator
         Class rootFolderClass = objc_getClass("SBRootFolderView");
         if (rootFolderClass) {
             SafeSwizzle(rootFolderClass, @selector(_frameForDockView), (IMP)custom_SBRootFolderView_frameForDockView, (IMP *)&orig_SBRootFolderView_frameForDockView);
             SafeSwizzle(rootFolderClass, @selector(layoutSubviews), (IMP)custom_SBRootFolderView_layoutSubviews, (IMP *)&orig_SBRootFolderView_layoutSubviews);
+            SafeSwizzle(rootFolderClass, @selector(scrollViewDidScroll:), (IMP)custom_SBRootFolderView_scrollViewDidScroll, (IMP *)&orig_SBRootFolderView_scrollViewDidScroll);
         }
         
         Class iconCtrlClass = objc_getClass("SBIconController");
@@ -1953,11 +2270,19 @@ __attribute__((constructor)) static void DuoDockInit(void) {
             SafeSwizzle(iconCtrlClass, @selector(viewWillTransitionToSize:withTransitionCoordinator:), (IMP)custom_SBIconController_viewWillTransition, (IMP *)&orig_SBIconController_viewWillTransition);
         }
         
-        // Icon List Grid & Labels
+        // iPadOS 18 Home Grid Insets Provider
+        Class layoutProviderClass = objc_getClass("SBHDefaultIconListLayoutProvider");
+        if (layoutProviderClass) {
+            SafeSwizzle(layoutProviderClass, @selector(layoutForIconLocation:), (IMP)custom_SBHLayoutProvider_layoutForIconLocation, (IMP *)&orig_SBHLayoutProvider_layoutForIconLocation);
+        }
+        
+        // Icon List Views (Dock Vertical Lock + Grid Insets)
         Class iconListViewClass = objc_getClass("SBIconListView");
         if (iconListViewClass) {
             SafeSwizzle(iconListViewClass, @selector(maximumIconCount), (IMP)custom_SBIconListView_maximumIconCount, (IMP *)&orig_SBIconListView_maximumIconCount);
             SafeSwizzle(iconListViewClass, @selector(layoutInsetsForOrientation:), (IMP)custom_SBIconListView_layoutInsetsForOrientation, (IMP *)&orig_SBIconListView_layoutInsetsForOrientation);
+            SafeSwizzle(iconListViewClass, @selector(layoutSubviews), (IMP)custom_SBIconListView_layoutSubviews, (IMP *)&orig_SBIconListView_layoutSubviews);
+            SafeSwizzle(iconListViewClass, @selector(layoutIconsNow), (IMP)custom_SBIconListView_layoutIconsNow, (IMP *)&orig_SBIconListView_layoutIconsNow);
         }
         
         Class iconViewClass = objc_getClass("SBIconView");

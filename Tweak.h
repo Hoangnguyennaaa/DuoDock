@@ -15,11 +15,26 @@
 
 // Forward declarations (iOS 15 - iPadOS 18.6.2 SpringBoard & SpringBoardHome)
 @class SBDockView, SBRootFolderView, SBFloatingDockView, SBFloatingDockViewController;
-@class SBFloatingDockPlatterView, SBIconListView, SBIconView, SBIconController;
+@class SBFloatingDockRootViewController, SBFloatingDockController, SBFloatingDockPlatterView;
+@class SBIconListView, SBIconView, SBIconController;
+@class SBIconListGridLayoutConfiguration, SBIconListGridLayout, SBHDefaultIconListLayoutProvider;
 
 @interface SBIconView : UIView
 @property (nonatomic, assign) BOOL labelHidden;
 - (void)setLabelHidden:(BOOL)hidden;
+@end
+
+@interface SBIconListGridLayoutConfiguration : NSObject
+@property (nonatomic, assign) UIEdgeInsets portraitLayoutInsets;
+@property (nonatomic, assign) UIEdgeInsets landscapeLayoutInsets;
+@end
+
+@interface SBIconListGridLayout : NSObject
+- (SBIconListGridLayoutConfiguration *)layoutConfiguration;
+@end
+
+@interface SBHDefaultIconListLayoutProvider : NSObject
+- (id)layoutForIconLocation:(NSString *)location;
 @end
 
 @interface SBIconListView : UIView
@@ -29,6 +44,7 @@
 - (NSUInteger)maximumIconCount;
 - (UIEdgeInsets)layoutInsetsForOrientation:(NSInteger)orientation;
 - (void)layoutIconsNow;
+- (void)layoutSubviews;
 @end
 
 @interface SBDockIconListView : SBIconListView
@@ -43,13 +59,18 @@
 
 @interface SBRootFolderView : UIView
 @property (nonatomic, retain) SBDockView *dockView;
+@property (nonatomic, readonly) UIScrollView *scrollView;
+@property (nonatomic, readonly) NSInteger currentPageIndex;
+@property (nonatomic, readonly) NSInteger firstIconPageIndex;
+@property (nonatomic, readonly) NSInteger lastIconPageIndex;
 - (CGRect)_frameForDockView;
 - (void)layoutSubviews;
-- (NSArray<SBIconListView *> *)iconListViews;
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView;
 @end
 
 @interface SBFloatingDockPlatterView : UIView
 @property (nonatomic, retain) UIView *backgroundView;
+- (void)layoutSubviews;
 @end
 
 @interface SBFloatingDockView : UIView
@@ -69,6 +90,19 @@
 - (void)_layoutFloatingDockView;
 @end
 
+@interface SBFloatingDockRootViewController : UIViewController
+@property (nonatomic, readonly) SBFloatingDockViewController *floatingDockViewController;
+@property (nonatomic, readonly) CGFloat presentedProgress;
+@property (nonatomic, readonly, getter=isFloatingDockPresented) BOOL floatingDockPresented;
+- (void)viewDidLayoutSubviews;
+@end
+
+@interface SBFloatingDockController : NSObject
+@property (nonatomic, readonly) SBFloatingDockViewController *floatingDockViewController;
+@property (nonatomic, readonly, getter=isFloatingDockPresented) BOOL floatingDockPresented;
+@property (nonatomic, readonly, getter=isFloatingDockFullyPresented) BOOL floatingDockFullyPresented;
+@end
+
 @interface SBIconController : UIViewController
 + (id)sharedInstance;
 - (void)relayout;
@@ -76,10 +110,18 @@
 - (SBRootFolderView *)rootFolderView;
 - (id)iconManager;
 - (SBFloatingDockViewController *)floatingDockViewController;
+- (SBFloatingDockController *)floatingDockController;
+- (BOOL)isModalAppLibraryShowing;
 - (BOOL)isShowingSpotlightOrLeadingCustomView;
 - (BOOL)presentSpotlightFromSource:(unsigned long long)arg1 animated:(BOOL)arg2 completionHandler:(id)arg3;
 - (BOOL)dismissSpotlightAnimated:(BOOL)arg1 completionHandler:(id)arg2;
 - (void)presentSpotlightAnimated:(BOOL)animated;
+@end
+
+@interface SBUIController : NSObject
++ (id)sharedInstance;
+- (int)batteryCapacityAsPercentage;
+- (BOOL)isOnAC;
 @end
 
 @interface SBMainSwitcherViewController : UIViewController
@@ -94,7 +136,6 @@
 
 @interface DuoDockSearchButton : UIControl
 @property (nonatomic, strong) UIVisualEffectView *blurView;
-@property (nonatomic, strong) UIView *highlightBorderView;
 @property (nonatomic, strong) UIImageView *iconImageView;
 - (void)updateAppearanceWithDockFrame:(CGRect)dockFrame containerBounds:(CGRect)containerBounds;
 @end
@@ -113,6 +154,7 @@
 @property (nonatomic, strong) UIButton *playPauseButton;
 @property (nonatomic, strong) NSTimer *clockTimer;
 @property (nonatomic, strong) NSArray<UIView *> *pages;
+@property (nonatomic, assign) NSInteger savedPage;
 - (void)updateLayoutForContainerBounds:(CGRect)bounds dockFrame:(CGRect)dockFrame;
 - (void)updateAppearance;
 - (void)refreshClockAndBattery;
