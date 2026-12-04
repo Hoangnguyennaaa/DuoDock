@@ -1,9 +1,9 @@
 Package: com.hoangnguyen.duodock
 Name: DuoDock
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader
-Version: 1.0.5
+Version: 2.0.0
 Architecture: iphoneos-arm64
-Description: Vertical right-edge pill dock with flexible Spotlight search button (single search button fix, dock background sync, search icon color customizer, iPhone 7 Plus & A10 compatible)
+Description: Solo-inspired vertical Liquid Glass pill dock, adaptive Portrait/Landscape layout & Carousel Hub for iPadOS 18.6.2 (iPad Gen 9 optimized) and iOS 15 - 18
 Maintainer: Hoangnguyen
 Author: Hoangnguyen
 Section: Tweaks

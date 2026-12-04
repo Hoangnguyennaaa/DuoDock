@@ -3,9 +3,8 @@ set -ex
 
 SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
 
-echo "[*] Step 1: Compiling DuoDock.dylib..."
-xcrun -sdk iphoneos clang -arch arm64 \
-    -target arm64-apple-ios15.0 \
+echo "[*] Step 1: Compiling DuoDock.dylib (Universal arm64 + arm64e for iPadOS 18.6.2 / iOS 15+)..."
+xcrun -sdk iphoneos clang -arch arm64 -arch arm64e \
     -miphoneos-version-min=15.0 \
     -dynamiclib \
     -isysroot "$SDK_PATH" \
@@ -17,10 +16,9 @@ xcrun -sdk iphoneos clang -arch arm64 \
     -fobjc-arc \
     Tweak.m -o DuoDock.dylib
 
-echo "[*] Step 2: Compiling DuoDockPrefs bundle binary..."
+echo "[*] Step 2: Compiling DuoDockPrefs bundle binary (Universal arm64 + arm64e)..."
 mkdir -p build_bundle
-xcrun -sdk iphoneos clang -arch arm64 \
-    -target arm64-apple-ios15.0 \
+xcrun -sdk iphoneos clang -arch arm64 -arch arm64e \
     -miphoneos-version-min=15.0 \
     -bundle \
     -isysroot "$SDK_PATH" \

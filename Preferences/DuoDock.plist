@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -20,7 +20,7 @@
 			<key>label</key>
 			<string>TRẠNG THÁI TWEAK</string>
 			<key>footerText</key>
-			<string>Biến đổi thanh Dock ngang truyền thống thành thanh Dock dọc dạng viên thuốc độc lập siêu mượt bám cạnh màn hình.</string>
+			<string>Phiên bản v2.0.0 tối ưu cho iPadOS 18.6.2 &amp; iPad Gen 9 (xoay Dọc &amp; Ngang mượt mà), lấy cảm hứng từ tweak Solo.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -36,6 +36,34 @@
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>dockInApps</string>
+			<key>label</key>
+			<string>Vuốt mở Dock dọc trong ứng dụng (iPadOS)</string>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>showRecentApps</string>
+			<key>label</key>
+			<string>Hiện ứng dụng gần đây trên Dock iPad</string>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
 
 		<!-- VỊ TRÍ BÁM MÉP DOCK -->
 		<dict>
@@ -44,7 +72,7 @@
 			<key>label</key>
 			<string>VỊ TRÍ BÁM MÉP DOCK</string>
 			<key>footerText</key>
-			<string>Chọn cạnh màn hình để đặt Dock dọc. Lưới icon màn hình chính sẽ tự động lùi lề để không bị đè.</string>
+			<string>Chọn cạnh màn hình để đặt Dock dọc. Lưới icon tự động lùi lề ở cả hai chế độ xoay Dọc &amp; Ngang.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -74,15 +102,15 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>SỐ LƯỢNG ICON TRÊN DOCK (2 - 8)</string>
+			<string>SỐ LƯỢNG ICON TRÊN DOCK (2 - 10)</string>
 			<key>footerText</key>
-			<string>Tự động phân bổ đều khoảng cách và chống tràn icon theo chiều cao của thanh Dock.</string>
+			<string>iPad Gen 9 hỗ trợ tối đa 10 icon trên thanh Dock dọc, tự chia đều khoảng cách theo chiều dọc/ngang.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSegmentCell</string>
 			<key>default</key>
-			<integer>4</integer>
+			<integer>6</integer>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
@@ -96,6 +124,8 @@
 				<integer>6</integer>
 				<integer>7</integer>
 				<integer>8</integer>
+				<integer>9</integer>
+				<integer>10</integer>
 			</array>
 			<key>validTitles</key>
 			<array>
@@ -106,19 +136,21 @@
 				<string>6</string>
 				<string>7</string>
 				<string>8</string>
+				<string>9</string>
+				<string>10</string>
 			</array>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
 
-		<!-- PHONG CÁCH NỀN KÍNH & LÀM MỜ -->
+		<!-- PHONG CÁCH SOLO & LIQUID GLASS -->
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>PHONG CÁCH NỀN DOCK GỐC</string>
+			<string>PHONG CÁCH SOLO &amp; LIQUID GLASS</string>
 			<key>footerText</key>
-			<string>Tùy chọn kiểu nền kính mờ cao cấp cho thanh Dock gốc độc lập.</string>
+			<string>Liquid Glass mang lại hiệu ứng kính lỏng trong suốt có viền phản sáng giống tweak Solo &amp; iOS 18+.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -138,13 +170,14 @@
 			<key>cell</key>
 			<string>PSSegmentCell</string>
 			<key>default</key>
-			<integer>0</integer>
+			<integer>4</integer>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
 			<string>dockBlurStyle</string>
 			<key>validValues</key>
 			<array>
+				<integer>4</integer>
 				<integer>0</integer>
 				<integer>1</integer>
 				<integer>2</integer>
@@ -152,6 +185,7 @@
 			</array>
 			<key>validTitles</key>
 			<array>
+				<string>Liquid Glass</string>
 				<string>Kính Tối</string>
 				<string>Kính Sáng</string>
 				<string>Siêu Mỏng</string>
@@ -164,7 +198,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>0.82</real>
+			<real>0.86</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
@@ -177,16 +211,6 @@
 			<true/>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
-		</dict>
-
-		<!-- ĐỔ BÓNG NỔI KHỐI 3D & ĐƯỜNG VIỀN SÁNG -->
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>ĐỔ BÓNG 3D &amp; VIỀN SÁNG VIÊN THUỐC</string>
-			<key>footerText</key>
-			<string>Đổ bóng 3D tăng độ tương phản và viền sáng nổi bật trên mọi hình nền.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -206,13 +230,13 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
-			<false/>
+			<true/>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
 			<string>dockBorderEnabled</string>
 			<key>label</key>
-			<string>Bật viền sáng viên thuốc</string>
+			<string>Bật viền sáng viên thuốc (Specular Rim)</string>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
@@ -235,12 +259,12 @@
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
 
-		<!-- NHÃN CHỮ ICON DOCK -->
+		<!-- NHÃN TÊN & TỶ LỆ ICON -->
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>NHÃN TÊN ỨNG DỤNG TRÊN DOCK</string>
+			<string>NHÃN TÊN &amp; TỶ LỆ ICON</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -256,115 +280,163 @@
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
-
-		<!-- TỶ LỆ ICON DOCK -->
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>hideHomeLabels</string>
 			<key>label</key>
-			<string>TỶ LỆ THU PHÓNG ICON DOCK (0.6x - 1.2x)</string>
+			<string>Ẩn nhãn tên icon Màn hình chính</string>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>0.85</real>
+			<real>0.88</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
 			<string>dockIconScale</string>
 			<key>min</key>
-			<real>0.60</real>
+			<real>0.55</real>
 			<key>max</key>
-			<real>1.20</real>
+			<real>1.25</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
 
-		<!-- KÍCH THƯỚC DOCK (WIDTH & HEIGHT) -->
+		<!-- TỐI ƯU XOAY DỌC & NGANG (IPAD GEN 9) -->
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>CHIỀU RỘNG DOCK (WIDTH: 50 - 95 PT)</string>
+			<string>TỐI ƯU XOAY DỌC &amp; NGANG (IPAD GEN 9)</string>
+			<key>footerText</key>
+			<string>Chỉnh riêng chiều cao Dock cho màn hình Dọc (810×1080) và Ngang (1080×810) để không bao giờ bị tràn hoặc che thanh trạng thái.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>autoOrientationAdapt</string>
+			<key>label</key>
+			<string>Tự động cân chỉnh khi xoay màn hình</string>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CHIỀU CAO DOCK KHI XOAY DỌC (PORTRAIT: 200 - 760 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>74.0</real>
+			<real>480.0</real>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>dockHeightPortrait</string>
+			<key>min</key>
+			<real>200.0</real>
+			<key>max</key>
+			<real>760.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CHIỀU CAO DOCK KHI XOAY NGANG (LANDSCAPE: 180 - 640 PT)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>380.0</real>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>dockHeightLandscape</string>
+			<key>min</key>
+			<real>180.0</real>
+			<key>max</key>
+			<real>640.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CHIỀU RỘNG DOCK (WIDTH: 54 - 110 PT)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>82.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
 			<string>dockWidth</string>
 			<key>min</key>
-			<real>50.0</real>
+			<real>54.0</real>
 			<key>max</key>
-			<real>95.0</real>
+			<real>110.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
-
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>CHIỀU CAO DOCK (HEIGHT: 180 - 450 PT)</string>
+			<string>KHOẢNG CÁCH MÉP MÀN HÌNH (MARGIN: 0 - 36 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>320.0</real>
+			<real>14.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
-			<string>dockHeight</string>
-			<key>min</key>
-			<real>180.0</real>
-			<key>max</key>
-			<real>450.0</real>
-			<key>showValue</key>
-			<true/>
-			<key>PostNotification</key>
-			<string>com.hoangnguyen.duodock/preferences.changed</string>
-		</dict>
-
-		<!-- VỊ TRÍ & LỀ CẠNH -->
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>KHOẢNG CÁCH LỀ MÉP MÀN HÌNH (MARGIN: 0 - 30 PT)</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>10.0</real>
-			<key>defaults</key>
-			<string>com.hoangnguyen.duodock</string>
-			<key>key</key>
-			<string>rightMargin</string>
+			<string>edgeMargin</string>
 			<key>min</key>
 			<real>0.0</real>
 			<key>max</key>
-			<real>30.0</real>
+			<real>36.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
-
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>VỊ TRÍ DỌC TRUNG TÂM (OFFSET Y: -150 - 150 PT)</string>
+			<string>VỊ TRÍ DỌC TRUNG TÂM (OFFSET Y: -180 - 180 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -376,37 +448,121 @@
 			<key>key</key>
 			<string>verticalOffset</string>
 			<key>min</key>
-			<real>-150.0</real>
+			<real>-180.0</real>
 			<key>max</key>
-			<real>150.0</real>
+			<real>180.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>ĐỘ BO GÓC DOCK (CORNER RADIUS: 12 - 55 PT)</string>
+			<key>footerText</key>
+			<string>Đặt 41pt tương đương dáng viên thuốc hoàn hảo (Capsule) cho chiều rộng 82pt trên iPad Gen 9.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>41.0</real>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>cornerRadius</string>
+			<key>min</key>
+			<real>12.0</real>
+			<key>max</key>
+			<real>55.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
 
-		<!-- ĐỘ BO GÓC DOCK -->
+		<!-- SOLO CAROUSEL HUB -->
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>ĐỘ BO GÓC DOCK (CORNER RADIUS: 10 - 45 PT)</string>
+			<string>SOLO CAROUSEL HUB (THANH TIỆN ÍCH ĐA NĂNG)</string>
 			<key>footerText</key>
-			<string>Đặt 37pt tương đương dáng viên thuốc hoàn hảo (Capsule) cho chiều rộng 74pt.</string>
+			<string>Lấy cảm hứng từ tweak Solo: Thanh kính nổi vuốt 3 trang trên đỉnh màn hình chính gồm Đồng hồ/Pin, Trình phát nhạc MediaRemote và Phím tắt nhanh.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>carouselEnabled</string>
+			<key>label</key>
+			<string>Bật Solo Carousel Hub</string>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>carouselShowInLandscape</string>
+			<key>label</key>
+			<string>Hiển thị Carousel khi xoay ngang</string>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CHIỀU CAO CAROUSEL DỌC (PORTRAIT: 72 - 136 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>37.0</real>
+			<real>104.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
-			<string>cornerRadius</string>
+			<string>carouselHeightPortrait</string>
 			<key>min</key>
-			<real>10.0</real>
+			<real>72.0</real>
 			<key>max</key>
-			<real>45.0</real>
+			<real>136.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CHIỀU CAO CAROUSEL NGANG (LANDSCAPE: 64 - 110 PT)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>82.0</real>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>carouselHeightLandscape</string>
+			<key>min</key>
+			<real>64.0</real>
+			<key>max</key>
+			<real>110.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
@@ -418,9 +574,9 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>BỐ TRÍ MÀN HÌNH CHÍNH (CHỐNG ĐÈ DOCK)</string>
+			<string>BỐ TRÍ LƯỚI ICON MÀN HÌNH CHÍNH</string>
 			<key>footerText</key>
-			<string>Tự động lùi lề lưới icon chính và mở rộng không gian đáy màn hình cũ.</string>
+			<string>Chỉnh lề tránh Dock độc lập cho màn hình Dọc và Ngang để lưới icon iPad Gen 9 cân đối tuyệt đối.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -446,23 +602,53 @@
 			<key>key</key>
 			<string>expandBottomRows</string>
 			<key>label</key>
-			<string>Mở rộng icon xuống đáy màn hình</string>
+			<string>Mở rộng icon xuống khoảng trống đáy màn hình</string>
 			<key>PostNotification</key>
 			<string>com.hoangnguyen.duodock/preferences.changed</string>
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>LỀ TRÁNH DOCK XOAY DỌC (PORTRAIT INSET: 60 - 140 PT)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>80.0</real>
+			<real>104.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
-			<string>homeRightInset</string>
+			<string>homeSideInsetPortrait</string>
 			<key>min</key>
-			<real>50.0</real>
+			<real>60.0</real>
 			<key>max</key>
-			<real>110.0</real>
+			<real>140.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.hoangnguyen.duodock/preferences.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>LỀ TRÁNH DOCK XOAY NGANG (LANDSCAPE INSET: 60 - 140 PT)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>104.0</real>
+			<key>defaults</key>
+			<string>com.hoangnguyen.duodock</string>
+			<key>key</key>
+			<string>homeSideInsetLandscape</string>
+			<key>min</key>
+			<real>60.0</real>
+			<key>max</key>
+			<real>140.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
@@ -476,7 +662,7 @@
 			<key>label</key>
 			<string>NÚT TÌM KIẾM SPOTLIGHT (SEARCH BUTTON)</string>
 			<key>footerText</key>
-			<string>Nút tìm kiếm dạng tròn hiệu ứng kính mờ đặt ngay cạnh Dock dọc, mở nhanh Spotlight khi chạm vào với hiệu ứng nhún lò xo và rung phản hồi.</string>
+			<string>Tự động đảo vị trí lên trên khi xoay ngang hoặc khi Dock sát mép dưới.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -511,8 +697,6 @@
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>MÀU BIỂU TƯỢNG TÌM KIẾM (ICON COLOR)</string>
-			<key>footerText</key>
-			<string>Chọn màu sắc hiển thị cho biểu tượng kính lúp tìm kiếm.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -549,8 +733,6 @@
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>VỊ TRÍ NÚT SO VỚI DOCK</string>
-			<key>footerText</key>
-			<string>Chế độ Tự động sẽ thông minh tự chuyển nút lên trên đỉnh Dock khi Dock bị kéo sát đáy màn hình.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -580,13 +762,13 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>KÍCH THƯỚC NÚT TÌM KIẾM (SIZE: 36 - 64 PT)</string>
+			<string>KÍCH THƯỚC NÚT TÌM KIẾM (SIZE: 36 - 68 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>48.0</real>
+			<real>52.0</real>
 			<key>defaults</key>
 			<string>com.hoangnguyen.duodock</string>
 			<key>key</key>
@@ -594,7 +776,7 @@
 			<key>min</key>
 			<real>36.0</real>
 			<key>max</key>
-			<real>64.0</real>
+			<real>68.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
@@ -604,9 +786,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>VỊ TRÍ DỌC NÚT TÌM KIẾM (OFFSET Y: -50 - 50 PT)</string>
-			<key>footerText</key>
-			<string>Căn chỉnh vị trí dọc của nút tìm kiếm so với chân màn hình và thanh Dock.</string>
+			<string>VỊ TRÍ DỌC NÚT TÌM KIẾM (OFFSET Y: -60 - 60 PT)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -618,9 +798,9 @@
 			<key>key</key>
 			<string>searchButtonOffsetY</string>
 			<key>min</key>
-			<real>-50.0</real>
+			<real>-60.0</real>
 			<key>max</key>
-			<real>50.0</real>
+			<real>60.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>PostNotification</key>
@@ -634,7 +814,7 @@
 			<key>label</key>
 			<string>THAO TÁC HỆ THỐNG</string>
 			<key>footerText</key>
-			<string>Nhấn Respring để áp dụng ngay lập tức hoặc khôi phục về cài đặt gốc ban đầu.</string>
+			<string>Nhấn Respring để áp dụng ngay lập tức hoặc khôi phục về cài đặt mặc định.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -660,9 +840,9 @@
 			<key>footerAlignment</key>
 			<integer>1</integer>
 			<key>footerText</key>
-			<string>DuoDock v1.0.5 (Rootless iOS 15)
-Hỗ trợ iPhone 7 Plus &amp; Chip A10
-Khắc phục triệt để hiện 2 nút tìm kiếm, đồng bộ nền Dock &amp; tùy chỉnh màu icon</string>
+			<string>DuoDock v2.0.0 (Rootless iPadOS 18.6.2 &amp; iOS 15 - 18)
+Tối ưu iPad Gen 9 (Xoay Dọc 810×1080 &amp; Ngang 1080×810)
+Lấy cảm hứng từ tweak Solo • Liquid Glass &amp; Carousel Hub</string>
 		</dict>
 	</array>
 </dict>

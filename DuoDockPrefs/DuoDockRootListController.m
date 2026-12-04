@@ -2,6 +2,7 @@
 #import <spawn.h>
 #import <notify.h>
 
+#define PREF_DOMAIN CFSTR("com.hoangnguyen.duodock")
 #define PREF_PATH_ROOTLESS @"/var/jb/var/mobile/Library/Preferences/com.hoangnguyen.duodock.plist"
 #define PREF_PATH_ROOTFUL  @"/var/mobile/Library/Preferences/com.hoangnguyen.duodock.plist"
 #define PREF_CHANGED_NOTIFICATION "com.hoangnguyen.duodock/preferences.changed"
@@ -38,8 +39,8 @@
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
-    CFPreferencesAppSynchronize(CFSTR("com.hoangnguyen.duodock"));
-    CFPropertyListRef val = CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR("com.hoangnguyen.duodock"));
+    CFPreferencesAppSynchronize(PREF_DOMAIN);
+    CFPropertyListRef val = CFPreferencesCopyAppValue((__bridge CFStringRef)key, PREF_DOMAIN);
     if (val) {
         return (__bridge_transfer id)val;
     }
@@ -59,8 +60,8 @@
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
-    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, CFSTR("com.hoangnguyen.duodock"));
-    CFPreferencesAppSynchronize(CFSTR("com.hoangnguyen.duodock"));
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, PREF_DOMAIN);
+    CFPreferencesAppSynchronize(PREF_DOMAIN);
     
     NSString *path = PREF_PATH_ROOTLESS;
     NSString *dir = [path stringByDeletingLastPathComponent];
@@ -92,9 +93,10 @@
 }
 
 - (void)respringPrompt:(id)sender {
+    BOOL isPad = ([[UIDevice currentDevice] userInterfaceIdiom] == UIUserInterfaceIdiomPad);
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"DuoDock"
                                                                    message:@"Khởi động lại SpringBoard (Respring) để áp dụng toàn bộ thay đổi ngay bây giờ?"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+                                                            preferredStyle:(isPad ? UIAlertControllerStyleAlert : UIAlertControllerStyleActionSheet)];
     
     UIAlertAction *respringAction = [UIAlertAction actionWithTitle:@"Respring ngay"
                                                              style:UIAlertActionStyleDestructive
@@ -109,9 +111,16 @@
     [alert addAction:respringAction];
     [alert addAction:cancelAction];
     
-    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad && [sender isKindOfClass:[UIView class]]) {
-        alert.popoverPresentationController.sourceView = (UIView *)sender;
-        alert.popoverPresentationController.sourceRect = ((UIView *)sender).bounds;
+    if (alert.popoverPresentationController) {
+        if ([sender isKindOfClass:[UIBarButtonItem class]]) {
+            alert.popoverPresentationController.barButtonItem = (UIBarButtonItem *)sender;
+        } else if ([sender isKindOfClass:[UIView class]]) {
+            alert.popoverPresentationController.sourceView = (UIView *)sender;
+            alert.popoverPresentationController.sourceRect = ((UIView *)sender).bounds;
+        } else {
+            alert.popoverPresentationController.sourceView = self.view;
+            alert.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2.0, 44.0, 1.0, 1.0);
+        }
     }
     
     [self presentViewController:alert animated:YES completion:nil];
@@ -140,32 +149,29 @@
 
 - (void)resetToDefaults:(id)sender {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Khôi phục mặc định"
-                                                                   message:@"Đặt lại tất cả thiết lập DuoDock về ban đầu?"
+                                                                   message:@"Đặt lại tất cả thiết lập DuoDock về chuẩn iPadOS / iOS ban đầu?"
                                                             preferredStyle:UIAlertControllerStyleAlert];
     
     UIAlertAction *okAction = [UIAlertAction actionWithTitle:@"Đồng ý"
                                                        style:UIAlertActionStyleDestructive
                                                      handler:^(UIAlertAction * _Nonnull action) {
-        CFPreferencesSetAppValue(CFSTR("enabled"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockSide"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockIconCount"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockIconScale"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockWidth"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockHeight"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("rightMargin"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("verticalOffset"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("cornerRadius"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockBlurEnabled"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockBlurStyle"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockBlurAlpha"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockBorderEnabled"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockBorderWidth"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("dockShadowEnabled"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("hideDockLabels"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("homeCompressGrid"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("homeRightInset"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesSetAppValue(CFSTR("expandBottomRows"), NULL, CFSTR("com.hoangnguyen.duodock"));
-        CFPreferencesAppSynchronize(CFSTR("com.hoangnguyen.duodock"));
+        NSArray *keys = @[
+            @"enabled", @"dockSide", @"dockIconCount", @"dockIconScale", @"dockWidth",
+            @"dockHeight", @"dockHeightPortrait", @"dockHeightLandscape", @"autoOrientationAdapt",
+            @"rightMargin", @"edgeMargin", @"verticalOffset", @"cornerRadius",
+            @"showRecentApps", @"dockInApps",
+            @"dockBlurEnabled", @"dockBlurStyle", @"dockBlurAlpha",
+            @"dockBorderEnabled", @"dockBorderWidth", @"dockShadowEnabled",
+            @"hideDockLabels", @"hideHomeLabels",
+            @"homeCompressGrid", @"homeRightInset", @"homeSideInsetPortrait", @"homeSideInsetLandscape", @"expandBottomRows",
+            @"showSearchButton", @"searchButtonPosition", @"searchButtonSize", @"searchButtonOffsetY",
+            @"searchSyncWithDock", @"searchIconColor",
+            @"carouselEnabled", @"carouselShowInLandscape", @"carouselHeightPortrait", @"carouselHeightLandscape"
+        ];
+        for (NSString *k in keys) {
+            CFPreferencesSetAppValue((__bridge CFStringRef)k, NULL, PREF_DOMAIN);
+        }
+        CFPreferencesAppSynchronize(PREF_DOMAIN);
         
         [[NSFileManager defaultManager] removeItemAtPath:PREF_PATH_ROOTLESS error:nil];
         [[NSFileManager defaultManager] removeItemAtPath:PREF_PATH_ROOTFUL error:nil];

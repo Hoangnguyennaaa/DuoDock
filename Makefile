@@ -7,9 +7,9 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = DuoDock
 
-DuoDock_FILES = Tweak.x
+DuoDock_FILES = Tweak.m
 DuoDock_CFLAGS = -fobjc-arc
-DuoDock_FRAMEWORKS = UIKit CoreGraphics QuartzCore
+DuoDock_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

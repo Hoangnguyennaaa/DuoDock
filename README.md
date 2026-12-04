@@ -1,6 +1,6 @@
 # DuoDock 🚀
 
-Tweak tùy biến thanh Dock nằm ngang thành **thanh Dock dọc dạng viên thuốc** bám cạnh màn hình, đi kèm **nút tìm kiếm Spotlight thông minh** dành cho iOS 15.0 - 16.7.x (Rootless).
+Tweak tùy biến thanh Dock thành **thanh Dock dọc dạng viên thuốc** bám cạnh màn hình, đi kèm **Solo Carousel Hub**, **Liquid Glass** và **nút tìm kiếm Spotlight thông minh** — tối ưu cho **iPadOS 18.6.2 (iPad Gen 9 xoay Dọc & Ngang)** và tương thích ngược **iOS 15 - 18 (Rootless)**.
 
 ---
 
@@ -10,11 +10,12 @@ Tweak tùy biến thanh Dock nằm ngang thành **thanh Dock dọc dạng viên 
 
 ---
 
-## 📱 Thiết bị thử nghiệm
-- **Thiết bị tác giả sử dụng**: iPhone 7 Plus (Chip A10 Fusion)
-- **Phiên bản iOS**: iOS 15.8.x
-- **Jailbreak**: Dopamine (Rootless)
-- **Tình trạng**: Đã test hoạt động mượt mà, không gây Safe Mode, không đơ màn hình chính hay phím ảo AssistiveTouch.
+## 📱 Thiết bị mục tiêu & thử nghiệm
+
+| Thiết bị | Hệ điều hành | Môi trường | Trạng thái |
+| :--- | :--- | :--- | :--- |
+| **iPad Gen 9 (10.2" - A13 Bionic)** | **iPadOS 18.6.2** | Rootless (`arm64e` / `arm64`) | Tối ưu Dọc (`810×1080`) & Ngang (`1080×810`) |
+| **iPhone 7 Plus (A10 Fusion)** | iOS 15.8.x | Dopamine (Rootless) | Đã test thực tế ổn định |
 
 ---
 
@@ -44,18 +45,23 @@ Tweak tùy biến thanh Dock nằm ngang thành **thanh Dock dọc dạng viên 
 
 ---
 
-## ✨ Tính năng nổi bật
+## ✨ Tính năng nổi bật (v2.0.0 — Solo Inspired)
 
-- **Dock dọc dạng viên thuốc**: Chọn đặt ở cạnh Trái hoặc Phải; tùy chỉnh kích thước chiều rộng, chiều cao và độ bo tròn.
-- **Nút tìm kiếm Spotlight cạnh Dock**:
-  - Chạm để mở nhanh Spotlight kèm hiệu ứng lò xo và rung nhẹ.
-  - **Tự động đảo vị trí**: Khi kéo Dock sát mép dưới, nút tìm kiếm sẽ tự nhảy lên **trên đỉnh Dock** để không bị che khuất.
-  - **Đồng bộ với Dock**: Nút tự đổi màu kính mờ, viền sáng và bóng đổ đồng bộ theo thanh Dock.
-  - **Tùy chọn màu icon**: Hỗ trợ màu Trắng, Đen, Xám, Xanh, Đỏ hoặc Tự động đổi màu tương phản.
-- **4 Kiểu nền kính mờ**: Kính Tối, Kính Sáng, Siêu Mỏng, Trong Suốt.
-- **Chống đè icon**: Màn hình chính tự động lùi lề icon sang một bên để không bị Dock che mất icon.
-- **Tùy chọn 2 - 8 icon**: Tự động chia đều khoảng cách các ứng dụng trên Dock.
-- **Cảm ứng mượt mà**: Không cướp touch, vuốt chạm icon chính và phím ảo AssistiveTouch hoàn toàn bình thường.
+- **Tương thích Native iPadOS 18.6.2 (`SBFloatingDockView`)**:
+  - Hỗ trợ cả thanh Floating Dock gốc của iPadOS và Classic Dock của iOS.
+  - Hỗ trợ **2 - 10 icon** trên Dock, tùy chọn ẩn/hiện mục Ứng dụng gần đây (Recent Apps) và vuốt gọi Dock dọc ngay trong ứng dụng.
+- **Tối ưu Xoay Dọc & Xoay Ngang cho iPad Gen 9**:
+  - Thiết lập riêng **Chiều cao Dock** và **Lề tránh icon** cho màn hình **Dọc (Portrait)** và **Ngang (Landscape)**.
+  - Tự động căn lại bố cục mượt mà khi xoay ngang/dọc, không tràn viền hay đè icon.
+- **Solo Carousel Hub (3 trang vuốt trên đỉnh)**:
+  - **Trang 1**: Đồng hồ, ngày tiếng Việt & phần trăm Pin theo thời gian thực.
+  - **Trang 2**: Trình phát nhạc (**MediaRemote**) với ảnh bìa & nút Chuyển bài/Tạm dừng.
+  - **Trang 3**: Phím tắt nhanh (Mở Spotlight, Đảo cạnh Dock Trái/Phải, Đa nhiệm, Khóa màn hình).
+- **Phong cách Liquid Glass (Solo Style)**:
+  - 5 kiểu kính mờ: **Liquid Glass**, Kính Tối, Kính Sáng, Siêu Mỏng, Trong Suốt; kèm viền sáng nổi bật và đổ bóng 3D.
+- **Nút tìm kiếm Spotlight thông minh**:
+  - Chạm để mở nhanh Spotlight (hỗ trợ iOS/iPadOS 15 - 18.6.2).
+  - Tự nhảy lên trên đỉnh Dock khi xoay ngang hoặc khi Dock bị kéo sát đáy.
 
 ---
 
@@ -64,7 +70,7 @@ Tweak tùy biến thanh Dock nằm ngang thành **thanh Dock dọc dạng viên 
 1. Tải file **[DuoDock_rootless.deb](https://github.com/Hoangnguyennaaa/DuoDock/releases/latest)** về máy.
 2. Mở file `.deb` bằng **Sileo**, **Zebra** hoặc **Filza** rồi chọn **Cài đặt**.
 3. Chọn **Khởi động lại SpringBoard (Respring)**.
-4. Mở ứng dụng **Cài đặt (Settings)** -> chọn mục **DuoDock** để bật và chỉnh các tùy chọn theo ý thích.
+4. Mở ứng dụng **Cài đặt (Settings)** -> chọn mục **DuoDock** để bật và tinh chỉnh cho chế độ Dọc/Ngang.
 
 ---
 
