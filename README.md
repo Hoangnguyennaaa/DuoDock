@@ -67,6 +67,15 @@ Tweak tùy biến thanh Dock thành **thanh Dock dọc dạng viên thuốc** b�
 
 ## 📥 Cách cài đặt
 
+### Cách 1: Thêm Kho nguồn vào Sileo / Zebra (Khuyên dùng)
+Thêm URL kho nguồn sau vào **Sileo** hoặc **Zebra**:
+```text
+https://hoangnguyennaaa.github.io/repo
+```
+- 👉 [**Mở trang Kho nguồn (Thêm nhanh vào Sileo / Zebra)**](https://hoangnguyennaaa.github.io/repo)
+- Cài đặt gói **DuoDock** từ nguồn rồi **Respring**.
+
+### Cách 2: Cài đặt thủ công bằng file `.deb`
 1. Tải file **[DuoDock_rootless.deb](https://github.com/Hoangnguyennaaa/DuoDock/releases/latest)** về máy.
 2. Mở file `.deb` bằng **Sileo**, **Zebra** hoặc **Filza** rồi chọn **Cài đặt**.
 3. Chọn **Khởi động lại SpringBoard (Respring)**.
